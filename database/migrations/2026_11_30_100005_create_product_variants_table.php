@@ -5,11 +5,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * 
- * 
- * 
- */
 return new class extends Migration
 {
     public function up(): void
@@ -19,10 +14,10 @@ return new class extends Migration
             $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
             $table->string('warna', 50);
             $table->string('ukuran', 20);
-            $table->unsignedInteger('kuota_po')->nullable();          // 
+            $table->unsignedInteger('kuota_po')->nullable();          //
             $table->unsignedInteger('kuota_terpakai')->default(0);
             $table->decimal('harga_normal', 12, 2);
-            $table->decimal('harga_diskon', 12, 2)->nullable();       // harus < harga_normal 
+            $table->decimal('harga_diskon', 12, 2)->nullable();       // harus < harga_normal
             $table->timestamps();
 
             $table->unique(['product_id', 'warna', 'ukuran']);        // cegah varian ganda
