@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\EventController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -29,18 +31,28 @@ Route::middleware(['auth', 'role:customer'])
     });
 
 // Area Admin & Owner (kelola produk, event, verifikasi pesanan)
-Route::middleware(['auth', 'role:owner,admin'])
+Route::middleware(['auth', 'role:admin,owner'])
     ->prefix('admin')
     ->name('admin.')
-    ->group(function (): void {
-        Route::get('/dashboard', fn () => 'Dashboard Admin/Owner')->name('dashboard');
+    ->group(function () {
+        Route::get('/dashboard', function () {
+            return redirect()->route('admin.events.index');
+        })->name('dashboard');
+
+        Route::resource('events', EventController::class)->except(['show']);
+        Route::resource('categories', CategoryController::class)->except(['show', 'create', 'edit']);
     });
 
 // Area Khusus Owner (kelola akun admin, laporan keuangan/omzet)
 Route::middleware(['auth', 'role:owner'])
     ->prefix('owner')
     ->name('owner.')
-    ->group(function (): void {
-        Route::get('/dashboard', fn () => 'Dashboard Khusus Owner')->name('dashboard');
-        Route::get('/reports', fn () => 'Laporan Khusus Owner')->name('reports');
+    ->group(function () {
+        Route::get('/reports', function () {
+            return 'Halaman Laporan Owner';
+        })->name('reports');
     });
+
+Route::get('/', function () {
+    return view('welcome');
+})->name('home');
