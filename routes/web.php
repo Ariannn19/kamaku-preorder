@@ -3,10 +3,15 @@
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
 
-// === BLOK RUTE PUBLIK (Neysa) ===
+// Webhook callback dari server Midtrans (tanpa auth)
+Route::post('/midtrans/notification', [MidtransController::class, 'notification'])
+    ->name('midtrans.notification');
+
+// === BLOK RUTE PUBLIK ===
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/products', [PublicController::class, 'index'])->name('products.index');
 Route::get('/products/{product}', [PublicController::class, 'show'])->name('products.show');
