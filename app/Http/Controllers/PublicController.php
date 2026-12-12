@@ -59,7 +59,10 @@ class PublicController extends Controller
 
     public function show(Product $product)
     {
-        $product->load(['variants', 'categories', 'event']);
+        abort_if($product->status_katalog === 'diarsipkan', 404);
+
+        $product->load(['event', 'categories', 'variants']);
+
         return view('public.products.show', compact('product'));
     }
 }

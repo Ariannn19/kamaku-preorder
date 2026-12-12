@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\VariantApiController;
 
 // Webhook callback dari server Midtrans (tanpa auth)
 Route::post('/midtrans/notification', [MidtransController::class, 'notification'])
@@ -62,3 +63,6 @@ Route::middleware(['auth', 'role:owner'])
             return 'Halaman Laporan Owner';
         })->name('reports');
     });
+
+Route::get('/api/products/{product}/variants/{variant}', [VariantApiController::class, 'show'])
+->name('api.products.variants.show');
