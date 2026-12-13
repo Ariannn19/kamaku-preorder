@@ -8,12 +8,10 @@ use App\Http\Controllers\Api\VariantApiController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\CartController;
+use App\Http\Controllers\Customer\CheckoutController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\ProductVariant;
-use App\Models\UserAddress;
 use App\Services\MidtransService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -62,82 +60,9 @@ Route::middleware(['auth', 'role:customer'])
         Route::put('/alamat/{address}', [AddressController::class, 'update'])->name('addresses.update');
         Route::patch('/alamat/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.set-default');
         Route::delete('/alamat/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
-        Route::post('/checkout', function (Request $request) {
-            $cart = session('cart', []);
-            if (empty($cart)) {
-                return redirect()->route('customer.cart.index')
-                    ->with('error', 'Keranjang belanja masih kosong.');
-            }
-
-            $metode = $request->input('metode_pemenuhan', 'ekspedisi');
-            $address = null;
-
-            if ($metode === 'ekspedisi') {
-                $request->validate([
-                    'user_address_id' => ['required', 'exists:user_addresses,id'],
-                    'kurir' => ['required', 'string', 'max:50'],
-                ]);
-                $address = UserAddress::where('user_id', auth()->id())
-                    ->findOrFail($request->input('user_address_id'));
-            }
-
-            $subtotal = collect($cart)->sum(fn ($i) => ((float) $i['harga_satuan']) * ((int) $i['qty']));
-            $ongkir = $metode === 'ekspedisi' ? 15000 : 0;
-
-            $order = Order::create([
-                'kode_pesanan' => 'KMK-'.now()->format('YmdHis').'-'.random_int(10, 99),
-                'user_id' => auth()->id(),
-                'metode_pemenuhan' => $metode,
-                'snapshot_nama_penerima' => $address?->nama_penerima,
-                'snapshot_no_telepon' => $address?->no_telepon,
-                'snapshot_alamat_lengkap' => $address
-                    ? "{$address->alamat_rincian}, Kel. {$address->kelurahan_desa}, Kec. {$address->kecamatan}, {$address->kota_kabupaten}, {$address->provinsi}"
-                    : null,
-                'snapshot_kode_pos' => $address?->kode_pos,
-                'kurir' => $metode === 'ekspedisi' ? $request->input('kurir') : null,
-                'subtotal' => $subtotal,
-                'ongkos_kirim' => $ongkir,
-                'total_bayar' => $subtotal + $ongkir,
-                'payment_status' => 'pending',
-                'payment_expired_at' => now()->addHour(),
-                'order_status' => 'menunggu_pembayaran',
-            ]);
-
-            foreach ($cart as $variantId => $item) {
-                $variant = ProductVariant::find($variantId);
-                if (! $variant) {
-                    continue;
-                }
-
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $variant->product_id,
-                    'product_variant_id' => $variant->id,
-                    'snapshot_nama_produk' => $item['nama_produk'],
-                    'snapshot_warna' => $item['warna'],
-                    'snapshot_ukuran' => $item['ukuran'],
-                    'harga_satuan' => $item['harga_satuan'],
-                    'qty' => $item['qty'],
-                    'subtotal_item' => ((float) $item['harga_satuan']) * ((int) $item['qty']),
-                ]);
-            }
-
-            session()->forget('cart');
-
-            try {
-                if (config('midtrans.server_key')) {
-                    app(MidtransService::class)->createSnapToken($order);
-                }
-            } catch (Throwable $e) {
-                report($e);
-
-                return redirect()->route('customer.orders.index')
-                    ->with('success', 'Pesanan dibuat, namun token pembayaran Midtrans gagal dibuat: '.$e->getMessage());
-            }
-
-            return redirect()->route('customer.orders.index', ['pay' => $order->kode_pesanan])
-                ->with('success', 'Pesanan berhasil dibuat! Silakan selesaikan pembayaran.');
-        })->name('checkout.store');
+        // Checkout Transaksional FIFO (T-10a)
+        Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+        Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 
         // Pesanan Saya + sinkronisasi status Midtrans saat redirect balik di localhost
         Route::get('/pesanan-saya', function (Request $request) {
