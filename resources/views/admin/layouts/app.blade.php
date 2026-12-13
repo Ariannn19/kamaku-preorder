@@ -35,6 +35,12 @@
                         <span>Katalog Produk</span>
                     </a>
                 @endif
+                @if(Route::has('admin.orders.index'))
+                    <a href="{{ route('admin.orders.index') }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.orders.*') ? 'bg-neutral-900 text-white font-medium' : 'text-gray-700 hover:bg-gray-100' }}">
+                        <span>Kelola Pesanan</span>
+                    </a>
+                @endif
             </nav>
         </div>
 
