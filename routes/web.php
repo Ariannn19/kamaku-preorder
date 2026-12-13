@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\VariantApiController;
 use App\Http\Controllers\Auth\AuthController;
@@ -13,6 +14,8 @@ use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CheckoutController;
 use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\MidtransController;
+use App\Http\Controllers\Owner\DashboardController as OwnerDashboardController;
+use App\Http\Controllers\Owner\ReportController as OwnerReportController;
 use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
 
@@ -79,7 +82,7 @@ Route::middleware(['auth', 'role:admin,owner'])
         Route::resource('events', EventController::class)->except(['show']);
         Route::resource('categories', CategoryController::class)->except(['show', 'create', 'edit']);
 
-        // Khusus Admin (Owner dilarang CRUD katalog & varian PO)
+        // Khusus Admin (Owner dilarang CRUD katalog, varian PO, dan ubah status pesanan)
         Route::middleware('role:admin')->group(function () {
             Route::resource('products', ProductController::class);
             Route::patch('products/{product}/toggle-close', [ProductController::class, 'toggleCloseManual'])
@@ -88,22 +91,23 @@ Route::middleware(['auth', 'role:admin,owner'])
                 ->name('products.archive');
             Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])
                 ->name('products.duplicate');
+            Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
         });
 
-        // Kelola Operasional Pesanan (T-11)
+        // Kelola Operasional Pesanan & Laporan (T-11 & T-14)
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
-        Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
+        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     });
 
-// Area Khusus Owner (kelola akun admin, laporan keuangan/omzet)
+// Area Khusus Owner (Dashboard & Laporan Read-Only)
 Route::middleware(['auth', 'role:owner'])
     ->prefix('owner')
     ->name('owner.')
     ->group(function () {
-        Route::get('/reports', function () {
-            return 'Halaman Laporan Owner';
-        })->name('reports');
+        Route::get('/dashboard', [OwnerDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/reports', [OwnerReportController::class, 'index'])->name('reports');
+        Route::get('/orders/{order}', [OwnerReportController::class, 'show'])->name('orders.show');
     });
 
 // API Publik (Detail Varian & Pencarian Kode Pos)
