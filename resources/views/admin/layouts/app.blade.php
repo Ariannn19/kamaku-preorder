@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="bg-kanvas">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,19 +7,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500..700&family=Plus+Jakarta+Sans:wght@400..700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-                        serif: ['"Playfair Display"', 'Georgia', 'serif']
-                    }
-                }
-            }
-        };
-    </script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('head')
     <style>
         :focus-visible { outline: 2px solid #1B365D; outline-offset: 2px; }
         summary, select, label[for] { cursor: pointer; }
@@ -29,14 +18,14 @@
         }
     </style>
 </head>
-<body class="bg-[#F7F8FA] font-sans text-[#0F172A] antialiased">
+<body class="min-h-screen bg-kanvas font-sans text-tinta antialiased">
 @php
     $navBase = 'flex min-h-11 items-center gap-3 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
     $navAktif = 'bg-white font-semibold text-[#102442]';
     $navBiasa = 'text-slate-200 hover:bg-white/10 hover:text-white';
 @endphp
 
-<a href="#konten-admin" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-[#1B365D] focus:px-4 focus:py-3 focus:text-white">Lewati ke konten</a>
+<a href="#konten-admin" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-shibori focus:px-4 focus:py-3 focus:text-white">Lewati ke konten</a>
 
 <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-[#0F172A]/60 lg:hidden"></div>
 
@@ -99,28 +88,29 @@
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
-        <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#D5DEE8] bg-white px-4 sm:px-6">
+        <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-garis bg-white px-4 sm:px-6">
             <div class="flex min-w-0 items-center gap-3">
-                <button type="button" id="sidebar-open" aria-controls="admin-sidebar" aria-expanded="false" class="flex min-h-11 min-w-11 items-center justify-center border border-[#D5DEE8] bg-white text-[#0F172A] hover:bg-[#E8EEF5] lg:hidden">
+                <button type="button" id="sidebar-open" aria-controls="admin-sidebar" aria-expanded="false" class="flex min-h-11 min-w-11 items-center justify-center border border-garis bg-white text-tinta hover:bg-shibori-muda lg:hidden">
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5h14M2 9h14M2 13h14"/></svg>
                     <span class="sr-only">Buka menu navigasi</span>
                 </button>
-                <div class="truncate font-serif text-lg font-semibold text-[#0F172A]">@yield('title', 'Admin Panel')</div>
+                <div class="truncate font-serif text-lg font-semibold text-tinta">@yield('title', 'Admin Panel')</div>
             </div>
             <div class="flex shrink-0 items-center gap-2 text-sm">
-                <span class="max-w-[8rem] truncate font-medium text-[#0F172A] sm:max-w-xs">{{ auth()->user()->name ?? 'Admin' }}</span>
-                <span class="rounded-sm border border-[#D5DEE8] bg-[#E8EEF5] px-2 py-0.5 text-xs font-medium capitalize text-[#1B365D]">
+                <span class="max-w-[8rem] truncate font-medium text-tinta sm:max-w-xs">{{ auth()->user()->name ?? 'Admin' }}</span>
+                <span class="border border-garis bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold capitalize text-shibori">
                     {{ auth()->user()->role ?? 'admin' }}
                 </span>
             </div>
         </header>
 
-        <main id="konten-admin" class="flex-1">
+        <main id="konten-admin" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
             @yield('content')
         </main>
     </div>
 </div>
 
+@stack('scripts')
 <script>
     (function () {
         var sidebar = document.getElementById('admin-sidebar');

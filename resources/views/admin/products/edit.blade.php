@@ -3,16 +3,19 @@
 @section('title', 'Edit Katalog Produk')
 
 @section('content')
-<script src="https://cdn.tailwindcss.com"></script>
+<div class="mx-auto max-w-6xl space-y-5 font-sans text-tinta">
+    <nav aria-label="Breadcrumb" class="text-xs text-badan">
+        <ol class="flex flex-wrap items-center gap-2">
+            <li><a href="{{ route('admin.products.index') }}" class="inline-flex min-h-8 items-center hover:text-tinta hover:underline">Daftar Katalog</a></li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" class="font-medium text-tinta">Edit Katalog</li>
+        </ol>
+    </nav>
 
-<div class="max-w-6xl mx-auto p-6 text-neutral-900 font-sans">
-    <div class="mb-4">
-        <a href="{{ route('admin.products.index') }}" class="text-xs text-gray-500 hover:text-neutral-900">&larr; Kembali ke Daftar Katalog</a>
-    </div>
-
-    <div class="bg-white border border-gray-200 rounded-xl shadow-xs p-6">
-        <div class="pb-4 mb-6 border-b border-gray-200">
-            <h1 class="text-lg font-bold">Tambah / Edit Katalog: {{ $product->nama_produk }}</h1>
+    <div class="border border-garis bg-white p-6">
+        <div class="mb-6 border-b border-garis pb-4">
+            <h1 class="font-serif text-2xl font-semibold text-tinta">Edit Katalog: {{ $product->nama_produk }}</h1>
+            <p class="mt-1 text-xs text-badan">Perbarui informasi katalog, jadwal pre-order, kuota, dan harga varian produk.</p>
         </div>
 
         <form method="POST" action="{{ route('admin.products.update', $product) }}" enctype="multipart/form-data">
@@ -21,13 +24,13 @@
 
             @include('admin.products._form')
 
-            <div class="flex justify-end items-center gap-3 mt-6 pt-5 border-t border-gray-200">
+            <div class="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-garis pt-5">
                 <a href="{{ route('admin.products.index') }}"
-                   class="px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg hover:bg-gray-100">
+                   class="inline-flex min-h-11 items-center border border-garis bg-white px-4 text-sm font-medium text-tinta transition-colors hover:bg-shibori-muda">
                     Batal
                 </a>
                 <button type="submit"
-                        class="px-5 py-2 text-sm font-medium bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg">
+                        class="inline-flex min-h-11 items-center bg-shibori px-5 text-sm font-semibold text-white transition-colors hover:bg-shibori-tua">
                     Simpan Katalog
                 </button>
             </div>
