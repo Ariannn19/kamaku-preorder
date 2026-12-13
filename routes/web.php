@@ -1,13 +1,21 @@
 <?php
 
-use App\Http\Controllers\Auth\AuthController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\MidtransController;
+use App\Http\Controllers\PublicController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\VariantApiController;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+// Webhook callback dari server Midtrans (tanpa auth)
+Route::post('/midtrans/notification', [MidtransController::class, 'notification'])
+    ->name('midtrans.notification');
+
+// === BLOK RUTE PUBLIK ===
+Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/products', [PublicController::class, 'index'])->name('products.index');
+Route::get('/products/{product}', [PublicController::class, 'show'])->name('products.show');
 
 // Auth untuk pengguna yang belum login
 Route::middleware('guest')->group(function (): void {
@@ -28,6 +36,9 @@ Route::middleware(['auth', 'role:customer'])
     ->name('customer.')
     ->group(function (): void {
         Route::get('/dashboard', fn () => 'Dashboard Customer')->name('dashboard');
+        // Rute placeholder sementara (hapus setelah PR Cart & Order Tania di-merge)
+        Route::view('/pesanan-saya', 'welcome')->name('orders.index');
+        Route::view('/keranjang', 'welcome')->name('cart.index');
     });
 
 // Area Admin & Owner (kelola produk, event, verifikasi pesanan)
@@ -53,6 +64,5 @@ Route::middleware(['auth', 'role:owner'])
         })->name('reports');
     });
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+Route::get('/api/products/{product}/variants/{variant}', [VariantApiController::class, 'show'])
+->name('api.products.variants.show');
