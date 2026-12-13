@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 class PostalCodeController extends Controller
 {
     /**
-     * Data referensi kelurahan/desa -> kode pos (fokus Bandung Raya, Jabodetabek, & kota besar Jawa).
+     * Data referensi kelurahan/desa <-> kode pos.
      */
     private const POSTAL_DIRECTORY = [
         // Kota Bandung & Kabupaten Bandung
@@ -22,6 +22,7 @@ class PostalCodeController extends Controller
         'kebon pisang' => ['kode_pos' => '40112', 'kecamatan' => 'Sumur Bandung', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
         'dago' => ['kode_pos' => '40135', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
         'lebakgede' => ['kode_pos' => '40132', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
+        'lebaksiliwangi' => ['kode_pos' => '40132', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
         'sadang serang' => ['kode_pos' => '40133', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
         'sekeloa' => ['kode_pos' => '40134', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
         'cipaganti' => ['kode_pos' => '40131', 'kecamatan' => 'Coblong', 'kota_kabupaten' => 'Kota Bandung', 'provinsi' => 'Jawa Barat'],
@@ -81,81 +82,48 @@ class PostalCodeController extends Controller
     ];
 
     /**
-     * GET /api/postal-code?kelurahan=...&kecamatan=...&kota=...
+     * GET /api/postal-code?kode_pos=40135
      */
     public function lookup(Request $request): JsonResponse
     {
-        $kelurahan = mb_strtolower(trim((string) $request->query('kelurahan', '')));
-        $kecamatan = mb_strtolower(trim((string) $request->query('kecamatan', '')));
-        $kota = mb_strtolower(trim((string) $request->query('kota', '')));
+        $kodePos = preg_replace('/\D/', '', (string) $request->query('kode_pos', ''));
 
-        if (mb_strlen($kelurahan) < 3) {
+        if (strlen($kodePos) !== 5) {
             return response()->json([
                 'found' => false,
-                'message' => 'Masukkan minimal 3 karakter nama kelurahan atau desa.',
+                'message' => 'Masukkan 5 digit kode pos untuk mengisi wilayah secara otomatis.',
                 'suggestions' => [],
             ]);
         }
 
-        // 1. Pencocokan persis (exact match) berdasarkan kelurahan (+ filter kecamatan/kota bila diisi)
-        if (isset(self::POSTAL_DIRECTORY[$kelurahan])) {
-            $match = self::POSTAL_DIRECTORY[$kelurahan];
-
-            return response()->json([
-                'found' => true,
-                'kelurahan_desa' => ucwords($kelurahan),
-                'kode_pos' => $match['kode_pos'],
-                'kecamatan' => $match['kecamatan'],
-                'kota_kabupaten' => $match['kota_kabupaten'],
-                'provinsi' => $match['provinsi'],
-                'suggestions' => [[
-                    'kelurahan_desa' => ucwords($kelurahan),
-                    ...$match,
-                ]],
-            ]);
-        }
-
-        // 2. Pencocokan parsial (autocomplete / saran kelurahan terdekat)
-        $suggestions = [];
+        $matches = [];
         foreach (self::POSTAL_DIRECTORY as $name => $info) {
-            $matchKelurahan = str_contains($name, $kelurahan);
-            $matchKecamatan = $kecamatan === '' || str_contains(mb_strtolower($info['kecamatan']), $kecamatan);
-            $matchKota = $kota === '' || str_contains(mb_strtolower($info['kota_kabupaten']), $kota);
-
-            if ($matchKelurahan && $matchKecamatan && $matchKota) {
-                $suggestions[] = [
+            if ($info['kode_pos'] === $kodePos) {
+                $matches[] = [
                     'kelurahan_desa' => ucwords($name),
                     ...$info,
                 ];
             }
         }
 
-        if (count($suggestions) === 1) {
-            $single = $suggestions[0];
-
-            return response()->json([
-                'found' => true,
-                'kelurahan_desa' => $single['kelurahan_desa'],
-                'kode_pos' => $single['kode_pos'],
-                'kecamatan' => $single['kecamatan'],
-                'kota_kabupaten' => $single['kota_kabupaten'],
-                'provinsi' => $single['provinsi'],
-                'suggestions' => $suggestions,
-            ]);
-        }
-
-        if (count($suggestions) > 1) {
+        if (count($matches) === 0) {
             return response()->json([
                 'found' => false,
-                'message' => 'Pilih salah satu kelurahan dari daftar saran untuk mengisi kode pos.',
-                'suggestions' => array_slice($suggestions, 0, 8),
+                'message' => 'Kode pos belum terdaftar di kamus otomatis. Silakan isi provinsi, kota, kecamatan, dan kelurahan secara manual.',
+                'suggestions' => [],
             ]);
         }
 
+        $first = $matches[0];
+
         return response()->json([
-            'found' => false,
-            'message' => 'Kode pos tidak ditemukan otomatis. Silakan isi kode pos 5 digit secara manual.',
-            'suggestions' => [],
+            'found' => true,
+            'kode_pos' => $first['kode_pos'],
+            'kecamatan' => $first['kecamatan'],
+            'kota_kabupaten' => $first['kota_kabupaten'],
+            'provinsi' => $first['provinsi'],
+            'kelurahan_desa' => count($matches) === 1 ? $first['kelurahan_desa'] : null,
+            'suggestions' => $matches,
         ]);
     }
 }

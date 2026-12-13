@@ -82,39 +82,47 @@
                             <h2 id="alamat-heading" class="font-serif text-xl font-semibold text-tinta">2. Alamat Pengiriman & Kurir</h2>
                             <span aria-hidden="true" class="mt-3 block h-0.5 w-10 bg-sogan"></span>
                         </div>
-                        <a href="#form-tambah-alamat" class="inline-flex min-h-10 items-center border border-stone-300 px-3 text-xs font-medium text-tinta hover:bg-stone-100">
+                        <a href="{{ route('customer.addresses.index', ['from' => 'checkout']) }}"
+                           class="inline-flex min-h-10 items-center border border-stone-300 px-3 text-xs font-medium text-tinta hover:bg-stone-100">
                             + Tambah Alamat Baru
                         </a>
                     </div>
 
                     @if ($addresses->isEmpty())
-                        <p class="mt-4 border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                            Kamu belum memiliki alamat tersimpan. Silakan isi form <strong>Tambah Alamat Baru</strong> di bagian bawah halaman ini terlebih dahulu.
-                        </p>
+                        <div class="mt-4 border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                            <p>Kamu belum memiliki alamat tersimpan. Klik tombol <strong>+ Tambah Alamat Baru</strong> untuk menambahkan alamat pengiriman.</p>
+                        </div>
                     @else
                         <div class="mt-5 space-y-3">
                             @foreach ($addresses as $addr)
-                                <label class="flex cursor-pointer items-start gap-3 border border-stone-300 p-4 has-[:checked]:border-sogan has-[:checked]:bg-kertas">
-                                    <input
-                                        type="radio"
-                                        name="user_address_id"
-                                        value="{{ $addr->id }}"
-                                        class="mt-1 accent-sogan"
-                                        {{ (string) old('user_address_id', $defaultAddress?->id) === (string) $addr->id ? 'checked' : '' }}
-                                    >
-                                    <span class="text-sm">
-                                        <span class="flex flex-wrap items-center gap-2">
-                                            <strong class="font-medium text-tinta">{{ $addr->label_alamat }}</strong>
-                                            <span class="text-stone-700">&mdash; {{ $addr->nama_penerima }} ({{ $addr->no_telepon }})</span>
-                                            @if ($addr->is_default)
-                                                <span class="border border-sogan px-1.5 py-0.5 text-[11px] font-medium text-sogan">Utama</span>
-                                            @endif
+                                <div class="flex items-start justify-between gap-3 border border-stone-300 p-4 has-[:checked]:border-sogan has-[:checked]:bg-kertas">
+                                    <label class="flex flex-1 cursor-pointer items-start gap-3">
+                                        <input
+                                            type="radio"
+                                            name="user_address_id"
+                                            value="{{ $addr->id }}"
+                                            class="mt-1 accent-sogan"
+                                            {{ (string) old('user_address_id', $defaultAddress?->id) === (string) $addr->id ? 'checked' : '' }}
+                                        >
+                                        <span class="text-sm">
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <strong class="font-medium text-tinta">{{ $addr->label_alamat }}</strong>
+                                                <span class="text-stone-700">&mdash; {{ $addr->nama_penerima }} ({{ $addr->no_telepon }})</span>
+                                                @if ($addr->is_default)
+                                                    <span class="border border-sogan px-1.5 py-0.5 text-[11px] font-medium text-sogan">Utama</span>
+                                                @endif
+                                            </span>
+                                            <span class="mt-1 block text-xs leading-relaxed text-stone-700">
+                                                {{ $addr->alamat_rincian }}, Kel. {{ $addr->kelurahan_desa }}, Kec. {{ $addr->kecamatan }}, {{ $addr->kota_kabupaten }}, {{ $addr->provinsi }} {{ $addr->kode_pos }}
+                                            </span>
                                         </span>
-                                        <span class="mt-1 block text-xs leading-relaxed text-stone-700">
-                                            {{ $addr->alamat_rincian }}, Kel. {{ $addr->kelurahan_desa }}, Kec. {{ $addr->kecamatan }}, {{ $addr->kota_kabupaten }}, {{ $addr->provinsi }} {{ $addr->kode_pos }}
-                                        </span>
-                                    </span>
-                                </label>
+                                    </label>
+
+                                    <a href="{{ route('customer.addresses.index', ['edit' => $addr->id, 'from' => 'checkout']) }}#form-alamat"
+                                       class="shrink-0 border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-tinta hover:bg-stone-100">
+                                        Edit
+                                    </a>
+                                </div>
                             @endforeach
                         </div>
                     @endif
@@ -146,85 +154,6 @@
                     </div>
                 </section>
             </form>
-
-            {{-- Form Tambah Alamat Baru + Native Fetch Kode Pos (FR-08 / AC-13) --}}
-            <section id="form-tambah-alamat" aria-labelledby="tambah-alamat-heading" class="border border-stone-200 bg-white p-6">
-                <h2 id="tambah-alamat-heading" class="font-serif text-xl font-semibold text-tinta">Tambah Alamat Pengiriman Baru</h2>
-                <span aria-hidden="true" class="mt-3 block h-0.5 w-10 bg-sogan"></span>
-                <p class="mt-2 text-xs text-stone-600">Ketik nama kelurahan/desa untuk mengisi kecamatan, kota/kabupaten, provinsi, dan kode pos secara otomatis.</p>
-
-                <form method="POST" action="{{ Route::has('customer.addresses.store') ? route('customer.addresses.store') : '#' }}" class="mt-5 grid gap-4 sm:grid-cols-2">
-                    @csrf
-
-                    <div>
-                        <label for="label_alamat" class="block text-sm font-medium text-tinta">Label Alamat <span class="text-red-700">*</span></label>
-                        <input id="label_alamat" name="label_alamat" type="text" required placeholder="Rumah / Kantor / Kos" value="{{ old('label_alamat') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="nama_penerima" class="block text-sm font-medium text-tinta">Nama Penerima <span class="text-red-700">*</span></label>
-                        <input id="nama_penerima" name="nama_penerima" type="text" required value="{{ old('nama_penerima', auth()->user()?->name) }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="no_telepon" class="block text-sm font-medium text-tinta">Nomor Telepon / WhatsApp <span class="text-red-700">*</span></label>
-                        <input id="no_telepon" name="no_telepon" type="tel" required placeholder="08xxxxxxxxxx" value="{{ old('no_telepon') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div class="relative">
-                        <label for="kelurahan_desa" class="block text-sm font-medium text-tinta">Kelurahan / Desa <span class="text-red-700">*</span></label>
-                        <input
-                            id="kelurahan_desa"
-                            name="kelurahan_desa"
-                            type="text"
-                            required
-                            autocomplete="off"
-                            data-endpoint="{{ route('api.postal-code') }}"
-                            placeholder="Contoh: Cihapit / Dago / Menteng"
-                            value="{{ old('kelurahan_desa') }}"
-                            class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none"
-                        >
-                        <div id="postal-code-suggestions" class="absolute left-0 right-0 top-full z-30 mt-1 hidden max-h-56 overflow-y-auto border border-stone-300 bg-white shadow-sm"></div>
-                        <p id="postal-code-status" class="mt-1.5 text-xs text-stone-600">Ketik minimal 3 huruf kelurahan/desa untuk mengisi kode pos otomatis.</p>
-                    </div>
-
-                    <div>
-                        <label for="kecamatan" class="block text-sm font-medium text-tinta">Kecamatan <span class="text-red-700">*</span></label>
-                        <input id="kecamatan" name="kecamatan" type="text" required value="{{ old('kecamatan') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="kota_kabupaten" class="block text-sm font-medium text-tinta">Kota / Kabupaten <span class="text-red-700">*</span></label>
-                        <input id="kota_kabupaten" name="kota_kabupaten" type="text" required value="{{ old('kota_kabupaten') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="provinsi" class="block text-sm font-medium text-tinta">Provinsi <span class="text-red-700">*</span></label>
-                        <input id="provinsi" name="provinsi" type="text" required value="{{ old('provinsi') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="kode_pos" class="block text-sm font-medium text-tinta">Kode Pos <span class="text-red-700">*</span></label>
-                        <input id="kode_pos" name="kode_pos" type="text" required maxlength="10" placeholder="40114" value="{{ old('kode_pos') }}" class="mt-1 min-h-11 w-full border border-stone-300 bg-white px-3 font-mono text-sm text-tinta focus:border-sogan focus:outline-none">
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <label for="alamat_rincian" class="block text-sm font-medium text-tinta">Alamat Rincian (Jalan, Nomor Rumah, RT/RW, Patokan) <span class="text-red-700">*</span></label>
-                        <textarea id="alamat_rincian" name="alamat_rincian" rows="3" required placeholder="Jl. Riau No. 114, RT 02/RW 05" class="mt-1 w-full border border-stone-300 bg-white p-3 text-sm text-tinta focus:border-sogan focus:outline-none">{{ old('alamat_rincian') }}</textarea>
-                    </div>
-
-                    <div class="flex items-center gap-2 sm:col-span-2">
-                        <input id="is_default" name="is_default" type="checkbox" value="1" class="h-4 w-4 accent-sogan" {{ old('is_default') ? 'checked' : '' }}>
-                        <label for="is_default" class="text-sm text-stone-700">Jadikan alamat utama pengiriman</label>
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <button type="submit" class="inline-flex min-h-11 items-center border border-sogan bg-white px-5 text-sm font-medium text-sogan hover:bg-sogan hover:text-white">
-                            Simpan Alamat Baru
-                        </button>
-                    </div>
-                </form>
-            </section>
         </div>
 
         {{-- Ringkasan Order & Tombol Bayar --}}
@@ -281,7 +210,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/postal-code.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const radios = document.querySelectorAll('input[name="metode_pemenuhan"]');

@@ -35,6 +35,12 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div role="alert" class="border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-950">
+            {{ session('error') }}
+        </div>
+    @endif
+
     @if ($orderList->isEmpty())
         <section class="border border-stone-200 bg-white px-6 py-12 text-center">
             <h2 class="font-serif text-xl font-semibold text-tinta">Belum ada riwayat pesanan</h2>
@@ -58,6 +64,11 @@
                                 Dipesan pada {{ $order->created_at?->format('d M Y, H:i') ?? '-' }} WIB &middot;
                                 Metode: <strong class="text-tinta">{{ $order->metode_pemenuhan === 'ots_event' ? 'Ambil di Booth OTS' : 'Ekspedisi' }}</strong>
                             </p>
+                            @if ($order->order_status === 'menunggu_pembayaran' && $order->payment_expired_at)
+                                <p class="mt-0.5 text-xs text-amber-800">
+                                    Batas pembayaran: <strong>{{ $order->payment_expired_at->format('d M Y, H:i') }} WIB</strong>
+                                </p>
+                            @endif
                         </div>
 
                         <span class="border px-3 py-1 text-xs font-medium {{ $badge['class'] }}">
@@ -97,16 +108,29 @@
                                 <span class="font-serif text-lg font-semibold text-tinta">Rp {{ number_format($order->total_bayar, 0, ',', '.') }}</span>
                             </div>
 
-                            @if ($order->payment_status === 'pending' && $order->snap_token)
-                                <button
-                                    type="button"
-                                    data-kode="{{ $order->kode_pesanan }}"
-                                    data-snap-token="{{ $order->snap_token }}"
-                                    class="btn-pay-snap inline-flex min-h-11 items-center bg-sogan px-5 text-xs font-medium text-white hover:opacity-95"
-                                >
-                                    Bayar Sekarang
-                                </button>
-                            @endif
+                           @if ($order->order_status === 'menunggu_pembayaran' && $order->payment_status === 'pending')
+                             <form method="POST"
+                                   action="{{ route('customer.orders.cancel', $order) }}"
+                                   onsubmit="return confirm('Batalkan pesanan {{ $order->kode_pesanan }}? Kuota produk akan dikembalikan.')">
+                                 @csrf
+                                 @method('PATCH')
+                                 <button type="submit"
+                                         class="inline-flex min-h-11 items-center border border-red-800 bg-white px-4 text-xs font-medium text-red-800 hover:bg-red-50">
+                                     Batalkan Pesanan
+                                 </button>
+                             </form>
+
+                             @if ($order->snap_token)
+                                 <button
+                                     type="button"
+                                     data-kode="{{ $order->kode_pesanan }}"
+                                     data-snap-token="{{ $order->snap_token }}"
+                                     class="btn-pay-snap inline-flex min-h-11 items-center bg-sogan px-5 text-xs font-medium text-white hover:opacity-95"
+                                 >
+                                     Bayar Sekarang
+                                 </button>
+                             @endif
+                         @endif
                         </div>
                     </div>
                 </article>
