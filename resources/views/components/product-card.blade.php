@@ -10,10 +10,10 @@
     ][$status] ?? 'PO Closed';
 
     $kelasBadge = [
-        'coming_soon' => 'border border-sogan bg-white text-sogan',
-        'open' => 'border border-sogan bg-sogan text-white',
-        'closed' => 'border border-stone-300 bg-stone-100 text-stone-700',
-    ][$status] ?? 'border border-stone-300 bg-stone-100 text-stone-700';
+        'coming_soon' => 'border border-shibori bg-white text-shibori',
+        'open' => 'border border-shibori bg-shibori text-white',
+        'closed' => 'border border-garis bg-shibori-muda text-badan',
+    ][$status] ?? 'border border-garis bg-shibori-muda text-badan';
 
     $harga = $product->variants->pluck('harga_aktif')->filter(fn ($nilai) => $nilai !== null);
     $rupiah = fn ($nilai) => 'Rp '.number_format($nilai, 0, ',', '.');
@@ -43,7 +43,7 @@
         : null;
 @endphp
 
-<article class="flex h-full flex-col border border-stone-200 bg-white">
+<article class="flex h-full flex-col border border-garis bg-white">
     @if ($src)
         <img src="{{ $src }}"
              alt="{{ $product->nama_produk }}"
@@ -53,7 +53,7 @@
              decoding="async"
              class="aspect-[3/4] w-full object-cover">
     @else
-        <div role="img" aria-label="Foto produk belum tersedia" class="flex aspect-[3/4] w-full items-center justify-center bg-stone-100 px-4 text-center text-sm text-stone-700">
+        <div role="img" aria-label="Foto produk belum tersedia" class="flex aspect-[3/4] w-full items-center justify-center bg-shibori-muda px-4 text-center text-sm text-badan">
             Foto produk belum tersedia
         </div>
     @endif
@@ -63,14 +63,14 @@
         <h3 class="font-serif text-lg font-semibold leading-snug text-tinta">{{ $product->nama_produk }}</h3>
         <p class="text-sm font-medium tabular-nums text-tinta">{{ $teksHarga ?? 'Harga belum tersedia' }}</p>
         @if ($jadwal)
-            <p class="text-sm text-stone-600">{{ $jadwal }}</p>
+            <p class="text-sm text-badan">{{ $jadwal }}</p>
         @endif
 
         <div class="mt-auto pt-3">
             @if ($nonaktif)
-                <button type="button" disabled class="flex min-h-11 w-full items-center justify-center border border-stone-300 bg-stone-100 px-4 text-sm font-medium text-stone-600">{{ $teksTombol }}</button>
+                <button type="button" disabled class="flex min-h-11 w-full items-center justify-center border border-garis bg-shibori-muda px-4 text-sm font-medium text-badan">{{ $teksTombol }}</button>
             @else
-                <a href="{{ route('products.show', $product) }}" class="flex min-h-11 w-full items-center justify-center bg-sogan px-4 text-center text-sm font-medium text-white underline-offset-4 hover:bg-sogan-tua hover:underline active:bg-tinta">Lihat Detail dan Pesan</a>
+                <a href="{{ route('products.show', $product) }}" class="flex min-h-11 w-full items-center justify-center bg-shibori px-4 text-center text-sm font-medium text-white underline-offset-4 hover:bg-shibori-tua hover:underline active:bg-tinta">Lihat Detail dan Pesan</a>
             @endif
         </div>
     </div>

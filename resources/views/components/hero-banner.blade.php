@@ -31,7 +31,7 @@
     }
 @endphp
 
-<section aria-labelledby="hero-title" class="border border-stone-200 bg-white">
+<section aria-labelledby="hero-title" class="border border-garis bg-white">
     @if ($src)
         <img src="{{ $src }}"
              alt="{{ $teksAlt }}"
@@ -41,15 +41,15 @@
              decoding="async"
              class="h-72 w-full object-cover md:h-96">
     @else
-        <div role="img" aria-label="Banner belum tersedia" class="flex h-72 w-full items-center justify-center bg-stone-100 text-sm text-stone-700 md:h-96">
+        <div role="img" aria-label="Banner belum tersedia" class="flex h-72 w-full items-center justify-center bg-shibori-muda text-sm text-badan md:h-96">
             Banner belum tersedia
         </div>
     @endif
 
-    <div class="border-t border-stone-200 p-6 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10 md:p-8">
+    <div class="border-t border-garis p-6 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10 md:p-8">
         <div>
             <h1 id="hero-title" class="font-serif text-3xl font-semibold leading-tight text-tinta md:text-4xl">{{ $judul }}</h1>
-            <span aria-hidden="true" class="mt-4 block h-0.5 w-14 bg-sogan"></span>
+            <span aria-hidden="true" class="mt-4 block h-0.5 w-14 bg-shibori"></span>
         </div>
 
         <div class="mt-5 md:mt-0">
@@ -57,13 +57,13 @@
                 <dl class="mb-5 grid gap-4 sm:grid-cols-2">
                     @if ($tanggal)
                         <div>
-                            <dt class="text-sm text-stone-600">Tanggal</dt>
+                            <dt class="text-sm text-badan">Tanggal</dt>
                             <dd class="mt-0.5 text-base font-medium text-tinta">{{ $tanggal }}</dd>
                         </div>
                     @endif
                     @if ($lokasi)
                         <div>
-                            <dt class="text-sm text-stone-600">Lokasi booth OTS</dt>
+                            <dt class="text-sm text-badan">Lokasi booth OTS</dt>
                             <dd class="mt-0.5 text-base font-medium text-tinta">{{ $lokasi }}</dd>
                         </div>
                     @endif
@@ -71,7 +71,7 @@
             @endif
 
             @if ($isi)
-                <p class="max-w-prose text-base leading-relaxed text-stone-700">{{ $isi }}</p>
+                <p class="max-w-prose text-base leading-relaxed text-badan">{{ $isi }}</p>
             @endif
 
             @if (! $slot->isEmpty())
