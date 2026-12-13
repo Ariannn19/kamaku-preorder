@@ -1,9 +1,10 @@
 <?php
 
-use App\Http\Controllers\Auth\AuthController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Auth\AuthController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -41,6 +42,17 @@ Route::middleware(['auth', 'role:admin,owner'])
 
         Route::resource('events', EventController::class)->except(['show']);
         Route::resource('categories', CategoryController::class)->except(['show', 'create', 'edit']);
+
+        // Khusus Admin (Owner dilarang CRUD katalog & varian PO)
+        Route::middleware('role:admin')->group(function () {
+            Route::resource('products', ProductController::class);
+            Route::patch('products/{product}/toggle-close', [ProductController::class, 'toggleCloseManual'])
+                ->name('products.toggle-close');
+            Route::patch('products/{product}/archive', [ProductController::class, 'archive'])
+                ->name('products.archive');
+            Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])
+                ->name('products.duplicate');
+        });
     });
 
 // Area Khusus Owner (kelola akun admin, laporan keuangan/omzet)
