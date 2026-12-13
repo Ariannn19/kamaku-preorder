@@ -9,11 +9,9 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CheckoutController;
+use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
-use App\Models\Order;
-use App\Services\MidtransService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Webhook callback dari server Midtrans (tanpa auth)
@@ -65,32 +63,9 @@ Route::middleware(['auth', 'role:customer'])
         Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 
         // Pesanan Saya + sinkronisasi status Midtrans saat redirect balik di localhost
-        Route::get('/pesanan-saya', function (Request $request) {
-            $pendingOrders = Order::where('user_id', auth()->id())
-                ->where('payment_status', 'pending')
-                ->whereNotNull('snap_token')
-                ->latest()
-                ->take(3)
-                ->get();
-
-            if ($pendingOrders->isNotEmpty() && config('midtrans.server_key')) {
-                $midtrans = app(MidtransService::class);
-                foreach ($pendingOrders as $pendingOrder) {
-                    try {
-                        $midtrans->syncTransactionStatus($pendingOrder);
-                    } catch (Throwable $e) {
-                        // Abaikan jika transaksi belum dibuat di sisi Midtrans (404)
-                    }
-                }
-            }
-
-            $orders = Order::with('items')
-                ->where('user_id', auth()->id())
-                ->latest()
-                ->get();
-
-            return view('customer.checkout.orders', compact('orders'));
-        })->name('orders.index');
+        // Riwayat & Pembatalan Pesanan (T-10b)
+        Route::get('/pesanan-saya', [OrderController::class, 'index'])->name('orders.index');
+        Route::patch('/pesanan-saya/{order}/batal', [OrderController::class, 'cancel'])->name('orders.cancel');
     });
 
 // Area Admin & Owner (kelola produk, event, verifikasi pesanan)
