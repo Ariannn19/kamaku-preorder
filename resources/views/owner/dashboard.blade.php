@@ -3,282 +3,356 @@
 @section('title', 'Dashboard Owner')
 
 @section('content')
-<div>
-    <header>
-        <h1>Dashboard Ringkasan Bisnis</h1>
-        <p>Pantauan performa penjualan Full Pre-Order, tren omzet, performa event, produk terlaris, dan kanal pemenuhan (hanya menghitung transaksi terbayar).</p>
-    </header>
+<div class="space-y-8">
+    <div class="border-b border-garis pb-5">
+        <h1 class="font-serif text-3xl font-semibold text-tinta">Dashboard Ringkasan Bisnis</h1>
+        <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-badan">
+            Pantauan performa penjualan Full Pre-Order, tren omzet, performa event, produk terlaris, dan kanal pemenuhan (hanya menghitung transaksi terbayar).
+        </p>
+    </div>
 
-    <section>
-        <h2>Ringkasan Penjualan — {{ $monthlySummary['month_label'] }}</h2>
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Total Omzet Masuk</th>
-                    <th>Penjualan Produk (Tanpa Ongkir)</th>
-                    <th>Total Ongkos Kirim</th>
-                    <th>Pesanan Terbayar</th>
-                    <th>Total Unit Terjual</th>
-                    <th>Rata-rata / Pesanan</th>
-                    <th>Rincian</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td><strong>Rp {{ number_format($monthlySummary['total_omzet'], 0, ',', '.') }}</strong></td>
-                    <td>Rp {{ number_format($monthlySummary['penjualan_produk'], 0, ',', '.') }}</td>
-                    <td>Rp {{ number_format($monthlySummary['total_ongkir'], 0, ',', '.') }}</td>
-                    <td>{{ $monthlySummary['total_pesanan'] }}</td>
-                    <td>{{ $monthlySummary['total_unit'] }} pcs</td>
-                    <td>Rp {{ number_format($monthlySummary['rata_rata_pesanan'], 0, ',', '.') }}</td>
-                    <td>
-                        <a href="{{ route('owner.reports', [
-                            'payment_status' => 'settlement',
-                            'date_from' => $monthlySummary['date_from'],
-                            'date_to' => $monthlySummary['date_to'],
-                        ]) }}">
-                            Lihat Laporan Bulan Ini
-                        </a>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
+    {{-- 1. Ringkasan Penjualan Bulanan --}}
+    <section aria-labelledby="heading-monthly-summary" class="space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 id="heading-monthly-summary" class="font-serif text-xl font-semibold text-tinta">
+                    Ringkasan Penjualan: {{ $monthlySummary['month_label'] }}
+                </h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
 
-    <br>
-
-    <section>
-        <h2>Tren Omzet Penjualan</h2>
-
-        <div>
-            <button type="button" id="btn-trend-daily" onclick="switchRevenueTrend('daily')">
-                <strong>Harian ({{ $currentMonthLabel }})</strong>
-            </button>
-            <button type="button" id="btn-trend-monthly" onclick="switchRevenueTrend('monthly')">
-                Bulanan (12 Bulan Terakhir)
-            </button>
+            <a href="{{ route('owner.reports', [
+                'payment_status' => 'settlement',
+                'date_from' => $monthlySummary['date_from'],
+                'date_to' => $monthlySummary['date_to'],
+            ]) }}"
+               class="inline-flex min-h-11 items-center border border-shibori bg-shibori px-4 text-sm font-medium text-white hover:bg-shibori-tua">
+                Lihat Laporan Bulan Ini
+            </a>
         </div>
 
-        <br>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Total Omzet Masuk</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-shibori">
+                    Rp {{ number_format($monthlySummary['total_omzet'], 0, ',', '.') }}
+                </p>
+            </div>
 
-        <div id="panel-trend-daily">
-            <table border="1" cellpadding="6" cellspacing="0">
-                <thead>
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Penjualan Produk (Tanpa Ongkir)</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
+                    Rp {{ number_format($monthlySummary['penjualan_produk'], 0, ',', '.') }}
+                </p>
+            </div>
+
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Total Ongkos Kirim</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
+                    Rp {{ number_format($monthlySummary['total_ongkir'], 0, ',', '.') }}
+                </p>
+            </div>
+
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Pesanan Terbayar</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
+                    {{ $monthlySummary['total_pesanan'] }}
+                </p>
+            </div>
+
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Total Unit Terjual</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
+                    {{ $monthlySummary['total_unit'] }} pcs
+                </p>
+            </div>
+
+            <div class="border border-garis bg-white p-5">
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Rata-rata / Pesanan</p>
+                <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
+                    Rp {{ number_format($monthlySummary['rata_rata_pesanan'], 0, ',', '.') }}
+                </p>
+            </div>
+        </div>
+    </section>
+
+    {{-- 2. Tren Omzet Penjualan --}}
+    <section aria-labelledby="heading-revenue-trend" class="border border-garis bg-white p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-garis pb-4">
+            <div>
+                <h2 id="heading-revenue-trend" class="font-serif text-xl font-semibold text-tinta">Tren Omzet Penjualan</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button"
+                        id="btn-trend-daily"
+                        onclick="switchRevenueTrend('daily')"
+                        class="min-h-11 border border-shibori bg-shibori px-4 text-sm font-semibold text-white">
+                    <strong>Harian ({{ $currentMonthLabel }})</strong>
+                </button>
+                <button type="button"
+                        id="btn-trend-monthly"
+                        onclick="switchRevenueTrend('monthly')"
+                        class="min-h-11 border border-garis bg-white px-4 text-sm font-medium text-tinta hover:bg-shibori-muda">
+                    Bulanan (12 Bulan Terakhir)
+                </button>
+            </div>
+        </div>
+
+        <div id="panel-trend-daily" class="mt-5 overflow-x-auto border border-garis">
+            <table class="min-w-full divide-y divide-garis text-left text-sm">
+                <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
                     <tr>
-                        <th>Tanggal</th>
-                        <th>Pesanan Terbayar</th>
-                        <th>Penjualan Produk</th>
-                        <th>Total Ongkir</th>
-                        <th>Total Omzet</th>
-                        <th>Rincian</th>
+                        <th scope="col" class="px-4 py-3">Tanggal</th>
+                        <th scope="col" class="px-4 py-3 text-right">Pesanan Terbayar</th>
+                        <th scope="col" class="px-4 py-3 text-right">Penjualan Produk</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Ongkir</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Omzet</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rincian</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-garis bg-white">
                     @foreach ($dailyRevenues as $day)
-                    <tr>
-                        <td>{{ $day['label'] }}</td>
-                        <td>{{ $day['total_orders'] }}</td>
-                        <td>Rp {{ number_format($day['penjualan_produk'], 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($day['total_ongkir'], 0, ',', '.') }}</td>
-                        <td><strong>Rp {{ number_format($day['total_omzet'], 0, ',', '.') }}</strong></td>
-                        <td>
-                            <a href="{{ route('owner.reports', [
-                                    'payment_status' => 'settlement',
-                                    'date_from' => $day['date'],
-                                    'date_to' => $day['date'],
-                                ]) }}">
-                                Lihat Laporan
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        <div id="panel-trend-monthly" style="display: none;">
-            <table border="1" cellpadding="6" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>Bulan</th>
-                        <th>Pesanan Terbayar</th>
-                        <th>Penjualan Produk</th>
-                        <th>Total Ongkir</th>
-                        <th>Total Omzet</th>
-                        <th>Rincian</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($monthlyRevenues as $month)
-                    <tr>
-                        <td>{{ $month['label'] }}</td>
-                        <td>{{ $month['total_orders'] }}</td>
-                        <td>Rp {{ number_format($month['penjualan_produk'], 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($month['total_ongkir'], 0, ',', '.') }}</td>
-                        <td><strong>Rp {{ number_format($month['total_omzet'], 0, ',', '.') }}</strong></td>
-                        <td>
-                            <a href="{{ route('owner.reports', [
-                                    'payment_status' => 'settlement',
-                                    'date_from' => $month['date_from'],
-                                    'date_to' => $month['date_to'],
-                                ]) }}">
-                                Lihat Laporan
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <br>
-
-    <section>
-        <h2>Performa Penjualan per Event & PO General</h2>
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Event / Sumber PO</th>
-                    <th>Lokasi Booth OTS</th>
-                    <th>Pesanan Terbayar</th>
-                    <th>Unit Terjual</th>
-                    <th>Penjualan Produk</th>
-                    <th>Total Omzet</th>
-                    <th>Rincian</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($eventSummaries as $row)
-                <tr>
-                    <td>{{ $row['nama_event'] }}</td>
-                    <td>{{ $row['lokasi_booth_ots'] }}</td>
-                    <td>{{ $row['total_orders'] }}</td>
-                    <td>{{ $row['total_qty'] }} pcs</td>
-                    <td>Rp {{ number_format($row['penjualan_produk'], 0, ',', '.') }}</td>
-                    <td>Rp {{ number_format($row['total_omzet'], 0, ',', '.') }}</td>
-                    <td>
-                        <a href="{{ route('owner.reports', [
-                                'event_id' => $row['filter_key'],
-                                'payment_status' => 'settlement',
-                            ]) }}">
-                            Lihat Laporan
-                        </a>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </section>
-
-    <br>
-
-    <section>
-        <div>
-            <h2>Top 5 Produk Terlaris</h2>
-            @if ($topProducts->isEmpty())
-            <p>Belum ada data penjualan produk terbayar.</p>
-            @else
-            <table border="1" cellpadding="6" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>No</th>
-                        <th>Nama Produk</th>
-                        <th>Pesanan</th>
-                        <th>Unit Terjual</th>
-                        <th>Penjualan Produk</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($topProducts as $index => $product)
-                    <tr>
-                        <td>{{ $index + 1 }}</td>
-                        <td>{{ $product->snapshot_nama_produk }}</td>
-                        <td>{{ $product->total_orders }}</td>
-                        <td>{{ $product->total_qty }} pcs</td>
-                        <td>Rp {{ number_format((float) $product->total_penjualan, 0, ',', '.') }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            @endif
-        </div>
-
-        <br>
-
-        <div>
-            <h2>Penjualan per Kategori Produk</h2>
-            @if ($categorySummaries->isEmpty())
-            <p>Belum ada data kategori produk.</p>
-            @else
-            <table border="1" cellpadding="6" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>Kategori</th>
-                        <th>Pesanan</th>
-                        <th>Unit Terjual</th>
-                        <th>Penjualan Produk</th>
-                        <th>Rincian</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($categorySummaries as $category)
-                    <tr>
-                        <td>{{ $category['nama_kategori'] }}</td>
-                        <td>{{ $category['total_orders'] }}</td>
-                        <td>{{ $category['total_qty'] }} pcs</td>
-                        <td>Rp {{ number_format($category['total_penjualan'], 0, ',', '.') }}</td>
-                        <td>
-                            <a href="{{ route('owner.reports', [
-                                        'category_id' => $category['id'],
+                        <tr class="hover:bg-kanvas">
+                            <td class="whitespace-nowrap px-4 py-3 font-medium text-tinta">{{ $day['label'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $day['total_orders'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($day['penjualan_produk'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($day['total_ongkir'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format($day['total_omzet'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <a href="{{ route('owner.reports', [
                                         'payment_status' => 'settlement',
-                                    ]) }}">
-                                Lihat Laporan
-                            </a>
-                        </td>
-                    </tr>
+                                        'date_from' => $day['date'],
+                                        'date_to' => $day['date'],
+                                    ]) }}"
+                                   class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
+                                    Lihat Laporan
+                                </a>
+                            </td>
+                        </tr>
                     @endforeach
                 </tbody>
             </table>
-            @endif
+        </div>
+
+        <div id="panel-trend-monthly" style="display: none;" class="mt-5 overflow-x-auto border border-garis">
+            <table class="min-w-full divide-y divide-garis text-left text-sm">
+                <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                    <tr>
+                        <th scope="col" class="px-4 py-3">Bulan</th>
+                        <th scope="col" class="px-4 py-3 text-right">Pesanan Terbayar</th>
+                        <th scope="col" class="px-4 py-3 text-right">Penjualan Produk</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Ongkir</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Omzet</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rincian</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-garis bg-white">
+                    @foreach ($monthlyRevenues as $month)
+                        <tr class="hover:bg-kanvas">
+                            <td class="whitespace-nowrap px-4 py-3 font-medium text-tinta">{{ $month['label'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $month['total_orders'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($month['penjualan_produk'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($month['total_ongkir'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format($month['total_omzet'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <a href="{{ route('owner.reports', [
+                                        'payment_status' => 'settlement',
+                                        'date_from' => $month['date_from'],
+                                        'date_to' => $month['date_to'],
+                                    ]) }}"
+                                   class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
+                                    Lihat Laporan
+                                </a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
     </section>
 
-    <br>
+    {{-- 3. Performa Penjualan per Event & PO General --}}
+    <section aria-labelledby="heading-event-summary" class="border border-garis bg-white p-5 sm:p-6">
+        <div class="border-b border-garis pb-4">
+            <h2 id="heading-event-summary" class="font-serif text-xl font-semibold text-tinta">Performa Penjualan per Event &amp; PO General</h2>
+            <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+        </div>
 
-    <section>
-        <h2>Porsi Kanal Pemenuhan (Ekspedisi vs Booth OTS)</h2>
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Kanal Pemenuhan</th>
-                    <th>Pesanan Terbayar</th>
-                    <th>Porsi (%)</th>
-                    <th>Penjualan Produk</th>
-                    <th>Total Omzet</th>
-                    <th>Rincian</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($channelSummary as $channel)
-                <tr>
-                    <td>{{ $channel['label'] }}</td>
-                    <td>{{ $channel['total_orders'] }}</td>
-                    <td>{{ number_format($channel['percentage'], 1, ',', '.') }}%</td>
-                    <td>Rp {{ number_format($channel['penjualan_produk'], 0, ',', '.') }}</td>
-                    <td>Rp {{ number_format($channel['total_omzet'], 0, ',', '.') }}</td>
-                    <td>
-                        <a href="{{ route('owner.reports', [
-                                'metode_pemenuhan' => $channel['method_key'],
-                                'payment_status' => 'settlement',
-                            ]) }}">
-                            Lihat Laporan
-                        </a>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
+        <div class="mt-5 overflow-x-auto border border-garis">
+            <table class="min-w-full divide-y divide-garis text-left text-sm">
+                <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                    <tr>
+                        <th scope="col" class="px-4 py-3">Event / Sumber PO</th>
+                        <th scope="col" class="px-4 py-3">Lokasi Booth OTS</th>
+                        <th scope="col" class="px-4 py-3 text-right">Pesanan Terbayar</th>
+                        <th scope="col" class="px-4 py-3 text-right">Unit Terjual</th>
+                        <th scope="col" class="px-4 py-3 text-right">Penjualan Produk</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Omzet</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rincian</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-garis bg-white">
+                    @foreach ($eventSummaries as $row)
+                        <tr class="hover:bg-kanvas">
+                            <td class="px-4 py-3 font-medium text-tinta">{{ $row['nama_event'] }}</td>
+                            <td class="px-4 py-3 text-badan">{{ $row['lokasi_booth_ots'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $row['total_orders'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $row['total_qty'] }} pcs</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($row['penjualan_produk'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format($row['total_omzet'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <a href="{{ route('owner.reports', [
+                                        'event_id' => $row['filter_key'],
+                                        'payment_status' => 'settlement',
+                                    ]) }}"
+                                   class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
+                                    Lihat Laporan
+                                </a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {{-- 4. Top 5 Produk & Penjualan per Kategori --}}
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section aria-labelledby="heading-top-products" class="border border-garis bg-white p-5 sm:p-6">
+            <div class="border-b border-garis pb-4">
+                <h2 id="heading-top-products" class="font-serif text-xl font-semibold text-tinta">Top 5 Produk Terlaris</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
+
+            @if ($topProducts->isEmpty())
+                <p class="mt-5 text-sm text-badan">Belum ada data penjualan produk terbayar.</p>
+            @else
+                <div class="mt-5 overflow-x-auto border border-garis">
+                    <table class="min-w-full divide-y divide-garis text-left text-sm">
+                        <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                            <tr>
+                                <th scope="col" class="px-3.5 py-3">No</th>
+                                <th scope="col" class="px-3.5 py-3">Nama Produk</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Pesanan</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Unit</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Penjualan Produk</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-garis bg-white">
+                            @foreach ($topProducts as $index => $product)
+                                <tr class="hover:bg-kanvas">
+                                    <td class="whitespace-nowrap px-3.5 py-3 font-medium tabular-nums text-badan">{{ $index + 1 }}</td>
+                                    <td class="px-3.5 py-3 font-medium text-tinta">{{ $product->snapshot_nama_produk }}</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right tabular-nums text-badan">{{ $product->total_orders }}</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right tabular-nums text-badan">{{ $product->total_qty }} pcs</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums text-tinta">
+                                        Rp {{ number_format((float) $product->total_penjualan, 0, ',', '.') }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
+        <section aria-labelledby="heading-category-summary" class="border border-garis bg-white p-5 sm:p-6">
+            <div class="border-b border-garis pb-4">
+                <h2 id="heading-category-summary" class="font-serif text-xl font-semibold text-tinta">Penjualan per Kategori Produk</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
+
+            @if ($categorySummaries->isEmpty())
+                <p class="mt-5 text-sm text-badan">Belum ada data kategori produk.</p>
+            @else
+                <div class="mt-5 overflow-x-auto border border-garis">
+                    <table class="min-w-full divide-y divide-garis text-left text-sm">
+                        <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                            <tr>
+                                <th scope="col" class="px-3.5 py-3">Kategori</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Pesanan</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Unit</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Penjualan Produk</th>
+                                <th scope="col" class="px-3.5 py-3 text-right">Rincian</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-garis bg-white">
+                            @foreach ($categorySummaries as $category)
+                                <tr class="hover:bg-kanvas">
+                                    <td class="px-3.5 py-3 font-medium text-tinta">{{ $category['nama_kategori'] }}</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right tabular-nums text-badan">{{ $category['total_orders'] }}</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right tabular-nums text-badan">{{ $category['total_qty'] }} pcs</td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums text-tinta">
+                                        Rp {{ number_format($category['total_penjualan'], 0, ',', '.') }}
+                                    </td>
+                                    <td class="whitespace-nowrap px-3.5 py-3 text-right">
+                                        <a href="{{ route('owner.reports', [
+                                                'category_id' => $category['id'],
+                                                'payment_status' => 'settlement',
+                                            ]) }}"
+                                           class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
+                                            Lihat Laporan
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    </div>
+
+    {{-- 5. Porsi Kanal Pemenuhan --}}
+    <section aria-labelledby="heading-channel-summary" class="border border-garis bg-white p-5 sm:p-6">
+        <div class="border-b border-garis pb-4">
+            <h2 id="heading-channel-summary" class="font-serif text-xl font-semibold text-tinta">Porsi Kanal Pemenuhan (Ekspedisi vs Booth OTS)</h2>
+            <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+        </div>
+
+        <div class="mt-5 overflow-x-auto border border-garis">
+            <table class="min-w-full divide-y divide-garis text-left text-sm">
+                <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                    <tr>
+                        <th scope="col" class="px-4 py-3">Kanal Pemenuhan</th>
+                        <th scope="col" class="px-4 py-3 text-right">Pesanan Terbayar</th>
+                        <th scope="col" class="px-4 py-3 text-right">Porsi (%)</th>
+                        <th scope="col" class="px-4 py-3 text-right">Penjualan Produk</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total Omzet</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rincian</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-garis bg-white">
+                    @foreach ($channelSummary as $channel)
+                        <tr class="hover:bg-kanvas">
+                            <td class="px-4 py-3 font-medium text-tinta">{{ $channel['label'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $channel['total_orders'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-tinta">
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="hidden h-2 w-16 bg-shibori-muda sm:inline-block" aria-hidden="true">
+                                        <span class="block h-full bg-shibori" style="width: {{ min(100, max(0, (float) $channel['percentage'])) }}%"></span>
+                                    </span>
+                                    <span class="font-medium">{{ number_format($channel['percentage'], 1, ',', '.') }}%</span>
+                                </span>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format($channel['penjualan_produk'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format($channel['total_omzet'], 0, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <a href="{{ route('owner.reports', [
+                                        'metode_pemenuhan' => $channel['method_key'],
+                                        'payment_status' => 'settlement',
+                                    ]) }}"
+                                   class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
+                                    Lihat Laporan
+                                </a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </section>
 </div>
 
@@ -289,16 +363,27 @@
         const dailyBtn = document.getElementById('btn-trend-daily');
         const monthlyBtn = document.getElementById('btn-trend-monthly');
 
+        const activeClasses = ['border-shibori', 'bg-shibori', 'font-semibold', 'text-white'];
+        const inactiveClasses = ['border-garis', 'bg-white', 'font-medium', 'text-tinta', 'hover:bg-shibori-muda'];
+
         if (mode === 'daily') {
             dailyPanel.style.display = 'block';
             monthlyPanel.style.display = 'none';
             dailyBtn.innerHTML = '<strong>Harian ({{ $currentMonthLabel }})</strong>';
             monthlyBtn.textContent = 'Bulanan (12 Bulan Terakhir)';
+            dailyBtn.classList.remove(...inactiveClasses);
+            dailyBtn.classList.add(...activeClasses);
+            monthlyBtn.classList.remove(...activeClasses);
+            monthlyBtn.classList.add(...inactiveClasses);
         } else {
             dailyPanel.style.display = 'none';
             monthlyPanel.style.display = 'block';
             dailyBtn.textContent = 'Harian ({{ $currentMonthLabel }})';
             monthlyBtn.innerHTML = '<strong>Bulanan (12 Bulan Terakhir)</strong>';
+            monthlyBtn.classList.remove(...inactiveClasses);
+            monthlyBtn.classList.add(...activeClasses);
+            dailyBtn.classList.remove(...activeClasses);
+            dailyBtn.classList.add(...inactiveClasses);
         }
     }
 </script>

@@ -3,251 +3,313 @@
 @section('title', 'Laporan Bisnis & Produksi')
 
 @section('content')
-<div>
-    <h1>Laporan Bisnis, Produksi & Pemenuhan</h1>
+@php
+    $inputClass = 'mt-1.5 min-h-11 w-full border border-slate-500 bg-white px-3 text-sm text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori';
+@endphp
+
+<div class="space-y-8">
+    <div class="border-b border-garis pb-5">
+        <h1 class="font-serif text-3xl font-semibold text-tinta">Laporan Bisnis, Produksi &amp; Pemenuhan</h1>
+        <p class="mt-1.5 text-sm text-badan">Saring data transaksi penjualan, rekap kebutuhan produksi per varian, serta status pengiriman dan pengambilan OTS.</p>
+    </div>
 
     {{-- Navigasi 3 Tab Laporan --}}
-    <nav>
-        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'sales'])) }}">
-            @if ($tab === 'sales') <strong>1. Penjualan & Omzet</strong> @else 1. Penjualan & Omzet @endif
-        </a> |
-        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'production'])) }}">
-            @if ($tab === 'production') <strong>2. Rekap Produksi</strong> @else 2. Rekap Produksi @endif
-        </a> |
-        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'fulfillment'])) }}">
-            @if ($tab === 'fulfillment') <strong>3. Pemenuhan (Ekspedisi & OTS)</strong> @else 3. Pemenuhan (Ekspedisi & OTS) @endif
+    <nav aria-label="Kategori laporan" class="flex flex-wrap border-b border-garis">
+        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'sales'])) }}"
+           @if ($tab === 'sales') aria-current="page" @endif
+           class="flex min-h-11 items-center border-b-2 px-4 py-2.5 text-sm transition-colors {{ $tab === 'sales' ? 'border-shibori bg-shibori-muda font-semibold text-shibori' : 'border-transparent font-medium text-badan hover:text-tinta' }}">
+            1. Penjualan &amp; Omzet
+        </a>
+        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'production'])) }}"
+           @if ($tab === 'production') aria-current="page" @endif
+           class="flex min-h-11 items-center border-b-2 px-4 py-2.5 text-sm transition-colors {{ $tab === 'production' ? 'border-shibori bg-shibori-muda font-semibold text-shibori' : 'border-transparent font-medium text-badan hover:text-tinta' }}">
+            2. Rekap Produksi
+        </a>
+        <a href="{{ route('owner.reports', array_merge(request()->except('page'), ['tab' => 'fulfillment'])) }}"
+           @if ($tab === 'fulfillment') aria-current="page" @endif
+           class="flex min-h-11 items-center border-b-2 px-4 py-2.5 text-sm transition-colors {{ $tab === 'fulfillment' ? 'border-shibori bg-shibori-muda font-semibold text-shibori' : 'border-transparent font-medium text-badan hover:text-tinta' }}">
+            3. Pemenuhan (Ekspedisi &amp; OTS)
         </a>
     </nav>
 
-    <br>
-
     {{-- Form Multi-Filter --}}
-    <section>
-        <h2>Filter Data Laporan</h2>
-        <form method="GET" action="{{ route('owner.reports') }}">
+    <section aria-labelledby="heading-filter-laporan" class="border border-garis bg-white p-5 sm:p-6">
+        <h2 id="heading-filter-laporan" class="font-serif text-lg font-semibold text-tinta">Filter Data Laporan</h2>
+        <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+
+        <form method="GET" action="{{ route('owner.reports') }}" class="mt-5 space-y-5">
             <input type="hidden" name="tab" value="{{ $tab }}">
 
-            <div>
-                <label for="q">Kata Kunci (Kode / Penerima / Resi / Customer):</label>
-                <input type="text" id="q" name="q" value="{{ request('q') }}">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="sm:col-span-2">
+                    <label for="q" class="block text-xs font-semibold uppercase tracking-wider text-tinta">
+                        Kata Kunci (Kode / Penerima / Resi / Customer)
+                    </label>
+                    <input type="text" id="q" name="q" value="{{ request('q') }}" placeholder="Contoh: KMK-2026 atau nama customer" class="{{ $inputClass }}">
+                </div>
+
+                <div>
+                    <label for="event_id" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Event</label>
+                    <select id="event_id" name="event_id" class="{{ $inputClass }}">
+                        <option value="">Semua Event &amp; PO General</option>
+                        <option value="non_event" @selected(request('event_id') === 'non_event')>PO General (Non-Event)</option>
+                        @foreach ($events as $event)
+                            <option value="{{ $event->id }}" @selected((string) request('event_id') === (string) $event->id)>
+                                {{ $event->nama_event }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="category_id" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Kategori Produk</label>
+                    <select id="category_id" name="category_id" class="{{ $inputClass }}">
+                        <option value="">Semua Kategori</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" @selected((string) request('category_id') === (string) $category->id)>
+                                {{ $category->nama_kategori }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="metode_pemenuhan" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Metode Pemenuhan</label>
+                    <select id="metode_pemenuhan" name="metode_pemenuhan" class="{{ $inputClass }}">
+                        <option value="">Semua Metode</option>
+                        @foreach ($fulfillmentMethods as $method)
+                            <option value="{{ $method }}" @selected(request('metode_pemenuhan') === $method)>
+                                {{ $method }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="payment_status" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Status Pembayaran</label>
+                    <select id="payment_status" name="payment_status" class="{{ $inputClass }}">
+                        <option value="">Semua Status Pembayaran</option>
+                        @foreach ($paymentStatuses as $status)
+                            <option value="{{ $status }}" @selected(request('payment_status') === $status)>
+                                {{ $status }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="order_status" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Status Pesanan</label>
+                    <select id="order_status" name="order_status" class="{{ $inputClass }}">
+                        <option value="">Semua Status Pesanan</option>
+                        @foreach ($orderStatuses as $status)
+                            <option value="{{ $status }}" @selected(request('order_status') === $status)>
+                                {{ $status }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="date_from" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Dari Tanggal</label>
+                    <input type="date" id="date_from" name="date_from" value="{{ request('date_from') }}" class="{{ $inputClass }}">
+                </div>
+
+                <div>
+                    <label for="date_to" class="block text-xs font-semibold uppercase tracking-wider text-tinta">Sampai Tanggal</label>
+                    <input type="date" id="date_to" name="date_to" value="{{ request('date_to') }}" class="{{ $inputClass }}">
+                </div>
             </div>
 
-            <div>
-                <label for="event_id">Event:</label>
-                <select id="event_id" name="event_id">
-                    <option value="">Semua Event & PO General</option>
-                    <option value="non_event" @selected(request('event_id')==='non_event' )>PO General (Non-Event)</option>
-                    @foreach ($events as $event)
-                    <option value="{{ $event->id }}" @selected((string) request('event_id')===(string) $event->id)>
-                        {{ $event->nama_event }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="category_id">Kategori Produk:</label>
-                <select id="category_id" name="category_id">
-                    <option value="">Semua Kategori</option>
-                    @foreach ($categories as $category)
-                    <option value="{{ $category->id }}" @selected((string) request('category_id')===(string) $category->id)>
-                        {{ $category->nama_kategori }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="metode_pemenuhan">Metode Pemenuhan:</label>
-                <select id="metode_pemenuhan" name="metode_pemenuhan">
-                    <option value="">Semua Metode</option>
-                    @foreach ($fulfillmentMethods as $method)
-                    <option value="{{ $method }}" @selected(request('metode_pemenuhan')===$method)>
-                        {{ $method }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="payment_status">Status Pembayaran:</label>
-                <select id="payment_status" name="payment_status">
-                    <option value="">Semua Status Pembayaran</option>
-                    @foreach ($paymentStatuses as $status)
-                    <option value="{{ $status }}" @selected(request('payment_status')===$status)>
-                        {{ $status }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="order_status">Status Pesanan:</label>
-                <select id="order_status" name="order_status">
-                    <option value="">Semua Status Pesanan</option>
-                    @foreach ($orderStatuses as $status)
-                    <option value="{{ $status }}" @selected(request('order_status')===$status)>
-                        {{ $status }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label for="date_from">Dari Tanggal:</label>
-                <input type="date" id="date_from" name="date_from" value="{{ request('date_from') }}">
-
-                <label for="date_to">Sampai Tanggal:</label>
-                <input type="date" id="date_to" name="date_to" value="{{ request('date_to') }}">
-            </div>
-
-            <div style="margin-top: 8px;">
-                <button type="submit">Terapkan Filter</button>
-                <a href="{{ route('owner.reports', ['tab' => $tab]) }}">Reset Filter</a>
+            <div class="flex flex-wrap items-center gap-3 border-t border-garis pt-4">
+                <button type="submit" class="inline-flex min-h-11 items-center bg-shibori px-5 text-sm font-semibold text-white hover:bg-shibori-tua">
+                    Terapkan Filter
+                </button>
+                <a href="{{ route('owner.reports', ['tab' => $tab]) }}"
+                   class="inline-flex min-h-11 items-center border border-garis bg-white px-4 text-sm font-medium text-tinta hover:bg-shibori-muda">
+                    Reset Filter
+                </a>
             </div>
         </form>
     </section>
 
-    <br>
-
     {{-- TAB 1: PENJUALAN & OMZET --}}
     @if ($tab === 'sales')
-    <section>
-        <h2>Ringkasan Omzet (Sesuai Filter)</h2>
-        <ul>
-            <li>Total Pesanan: <strong>{{ $salesSummary['total_orders'] }}</strong></li>
-            <li>Total Subtotal Produk: Rp {{ number_format($salesSummary['total_subtotal'], 0, ',', '.') }}</li>
-            <li>Total Ongkos Kirim: Rp {{ number_format($salesSummary['total_ongkir'], 0, ',', '.') }}</li>
-            <li>Total Omzet Keseluruhan: <strong>Rp {{ number_format($salesSummary['total_omzet'], 0, ',', '.') }}</strong></li>
-        </ul>
-    </section>
+        <section aria-labelledby="heading-sales-summary" class="space-y-4">
+            <h2 id="heading-sales-summary" class="font-serif text-xl font-semibold text-tinta">Ringkasan Omzet (Sesuai Filter)</h2>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="border border-garis bg-white p-4">
+                    <p class="text-xs uppercase tracking-wider text-badan">Total Pesanan</p>
+                    <p class="mt-1.5 font-serif text-2xl font-semibold tabular-nums text-tinta">{{ $salesSummary['total_orders'] }}</p>
+                </div>
+                <div class="border border-garis bg-white p-4">
+                    <p class="text-xs uppercase tracking-wider text-badan">Total Subtotal Produk</p>
+                    <p class="mt-1.5 font-serif text-2xl font-semibold tabular-nums text-tinta">Rp {{ number_format($salesSummary['total_subtotal'], 0, ',', '.') }}</p>
+                </div>
+                <div class="border border-garis bg-white p-4">
+                    <p class="text-xs uppercase tracking-wider text-badan">Total Ongkos Kirim</p>
+                    <p class="mt-1.5 font-serif text-2xl font-semibold tabular-nums text-tinta">Rp {{ number_format($salesSummary['total_ongkir'], 0, ',', '.') }}</p>
+                </div>
+                <div class="border border-shibori bg-shibori-muda p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-shibori">Total Omzet Keseluruhan</p>
+                    <p class="mt-1.5 font-serif text-2xl font-semibold tabular-nums text-tinta">Rp {{ number_format($salesSummary['total_omzet'], 0, ',', '.') }}</p>
+                </div>
+            </div>
+        </section>
 
-    <section>
-        <h2>Daftar Transaksi Penjualan</h2>
-        @if ($salesOrders->isEmpty())
-        <p>Tidak ada transaksi yang sesuai filter.</p>
-        @else
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Kode Pesanan</th>
-                    <th>Tanggal</th>
-                    <th>Customer</th>
-                    <th>Event</th>
-                    <th>Metode</th>
-                    <th>Pembayaran</th>
-                    <th>Status Pesanan</th>
-                    <th>Total Bayar</th>
-                    <th>Rincian</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($salesOrders as $order)
-                <tr>
-                    <td>{{ $order->kode_pesanan }}</td>
-                    <td>{{ $order->created_at?->format('d M Y H:i') }}</td>
-                    <td>{{ $order->user?->name ?? $order->snapshot_nama_penerima ?? '-' }}</td>
-                    <td>{{ $order->event?->nama_event ?? 'PO General' }}</td>
-                    <td>{{ $order->metode_pemenuhan }}</td>
-                    <td>{{ $order->payment_status }}</td>
-                    <td>{{ $order->order_status }}</td>
-                    <td>Rp {{ number_format((float) $order->total_bayar, 0, ',', '.') }}</td>
-                    <td><a href="{{ route('owner.orders.show', $order) }}">Lihat Detail</a></td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
+        <section aria-labelledby="heading-sales-table" class="border border-garis bg-white p-5 sm:p-6">
+            <div class="border-b border-garis pb-4">
+                <h2 id="heading-sales-table" class="font-serif text-xl font-semibold text-tinta">Daftar Transaksi Penjualan</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
 
-        <div>{{ $salesOrders->links() }}</div>
-        @endif
-    </section>
+            @if ($salesOrders->isEmpty())
+                <p class="mt-5 text-sm text-badan">Tidak ada transaksi yang sesuai filter.</p>
+            @else
+                <div class="mt-5 overflow-x-auto border border-garis">
+                    <table class="min-w-full divide-y divide-garis text-left text-sm">
+                        <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Kode Pesanan</th>
+                                <th scope="col" class="px-4 py-3">Tanggal</th>
+                                <th scope="col" class="px-4 py-3">Customer</th>
+                                <th scope="col" class="px-4 py-3">Event</th>
+                                <th scope="col" class="px-4 py-3">Metode</th>
+                                <th scope="col" class="px-4 py-3">Pembayaran</th>
+                                <th scope="col" class="px-4 py-3">Status Pesanan</th>
+                                <th scope="col" class="px-4 py-3 text-right">Total Bayar</th>
+                                <th scope="col" class="px-4 py-3 text-right">Rincian</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-garis bg-white">
+                            @foreach ($salesOrders as $order)
+                                <tr class="hover:bg-kanvas">
+                                    <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold tabular-nums text-tinta">{{ $order->kode_pesanan }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 tabular-nums text-badan">{{ $order->created_at?->format('d M Y H:i') }}</td>
+                                    <td class="px-4 py-3 font-medium text-tinta">{{ $order->user?->name ?? $order->snapshot_nama_penerima ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-badan">{{ $order->event?->nama_event ?? 'PO General' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-badan">{{ $order->metode_pemenuhan }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">
+                                        <span class="border border-garis bg-kanvas px-2 py-0.5 text-xs font-medium text-tinta">{{ $order->payment_status }}</span>
+                                    </td>
+                                    <td class="whitespace-nowrap px-4 py-3">
+                                        <span class="border border-shibori/40 bg-shibori-muda px-2 py-0.5 text-xs font-medium text-shibori">{{ $order->order_status }}</span>
+                                    </td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((float) $order->total_bayar, 0, ',', '.') }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right">
+                                        <a href="{{ route('owner.orders.show', $order) }}" class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">Lihat Detail</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-4">{{ $salesOrders->links() }}</div>
+            @endif
+        </section>
     @endif
 
     {{-- TAB 2: REKAP PRODUKSI --}}
     @if ($tab === 'production')
-    <section>
-        <h2>Rekap Produksi per Produk & Varian</h2>
-        @if ($productionRows->isEmpty())
-        <p>Tidak ada data item produksi yang sesuai filter.</p>
-        @else
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Nama Produk</th>
-                    <th>Warna</th>
-                    <th>Ukuran</th>
-                    <th>Jumlah Pesanan</th>
-                    <th>Total Qty</th>
-                    <th>Total Nilai Produk</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($productionRows as $row)
-                <tr>
-                    <td>{{ $row->snapshot_nama_produk ?? '-' }}</td>
-                    <td>{{ $row->snapshot_warna ?? '-' }}</td>
-                    <td>{{ $row->snapshot_ukuran ?? '-' }}</td>
-                    <td>{{ $row->total_orders }}</td>
-                    <td><strong>{{ $row->total_qty }}</strong></td>
-                    <td>Rp {{ number_format((float) $row->total_subtotal, 0, ',', '.') }}</td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-        @endif
-    </section>
+        <section aria-labelledby="heading-production-table" class="border border-garis bg-white p-5 sm:p-6">
+            <div class="border-b border-garis pb-4">
+                <h2 id="heading-production-table" class="font-serif text-xl font-semibold text-tinta">Rekap Produksi per Produk &amp; Varian</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
+
+            @if ($productionRows->isEmpty())
+                <p class="mt-5 text-sm text-badan">Tidak ada data item produksi yang sesuai filter.</p>
+            @else
+                <div class="mt-5 overflow-x-auto border border-garis">
+                    <table class="min-w-full divide-y divide-garis text-left text-sm">
+                        <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Nama Produk</th>
+                                <th scope="col" class="px-4 py-3">Warna</th>
+                                <th scope="col" class="px-4 py-3">Ukuran</th>
+                                <th scope="col" class="px-4 py-3 text-right">Jumlah Pesanan</th>
+                                <th scope="col" class="px-4 py-3 text-right">Total Qty</th>
+                                <th scope="col" class="px-4 py-3 text-right">Total Nilai Produk</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-garis bg-white">
+                            @foreach ($productionRows as $row)
+                                <tr class="hover:bg-kanvas">
+                                    <td class="px-4 py-3 font-medium text-tinta">{{ $row->snapshot_nama_produk ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-badan">{{ $row->snapshot_warna ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-badan">{{ $row->snapshot_ukuran ?? '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $row->total_orders }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-shibori">{{ $row->total_qty }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((float) $row->total_subtotal, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
     @endif
 
     {{-- TAB 3: PEMENUHAN (EKSPEDISI & OTS) --}}
     @if ($tab === 'fulfillment')
-    <section>
-        <h2>Status Pemenuhan (Ekspedisi & Pengambilan OTS)</h2>
-        @if ($fulfillmentOrders->isEmpty())
-        <p>Tidak ada data pemenuhan yang sesuai filter.</p>
-        @else
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Kode Pesanan</th>
-                    <th>Penerima</th>
-                    <th>Event / Lokasi Booth</th>
-                    <th>Metode</th>
-                    <th>Kurir</th>
-                    <th>Nomor Resi</th>
-                    <th>Status Pesanan</th>
-                    <th>Estimasi Selesai</th>
-                    <th>Rincian</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($fulfillmentOrders as $order)
-                <tr>
-                    <td>{{ $order->kode_pesanan }}</td>
-                    <td>{{ $order->snapshot_nama_penerima ?? $order->user?->name ?? '-' }}</td>
-                    <td>
-                        @if ($order->event)
-                        {{ $order->event->nama_event }}
-                        @if ($order->event->lokasi_booth_ots)
-                        ({{ $order->event->lokasi_booth_ots }})
-                        @endif
-                        @else
-                        PO General
-                        @endif
-                    </td>
-                    <td>{{ $order->metode_pemenuhan }}</td>
-                    <td>{{ $order->kurir ?? '-' }}</td>
-                    <td>{{ $order->nomor_resi ?? '-' }}</td>
-                    <td>{{ $order->order_status }}</td>
-                    <td>{{ $order->estimasi_selesai?->format('d M Y') ?? '-' }}</td>
-                    <td><a href="{{ route('owner.orders.show', $order) }}">Lihat Detail</a></td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
+        <section aria-labelledby="heading-fulfillment-table" class="border border-garis bg-white p-5 sm:p-6">
+            <div class="border-b border-garis pb-4">
+                <h2 id="heading-fulfillment-table" class="font-serif text-xl font-semibold text-tinta">Status Pemenuhan (Ekspedisi &amp; Pengambilan OTS)</h2>
+                <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+            </div>
 
-        <div>{{ $fulfillmentOrders->links() }}</div>
-        @endif
-    </section>
+            @if ($fulfillmentOrders->isEmpty())
+                <p class="mt-5 text-sm text-badan">Tidak ada data pemenuhan yang sesuai filter.</p>
+            @else
+                <div class="mt-5 overflow-x-auto border border-garis">
+                    <table class="min-w-full divide-y divide-garis text-left text-sm">
+                        <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Kode Pesanan</th>
+                                <th scope="col" class="px-4 py-3">Penerima</th>
+                                <th scope="col" class="px-4 py-3">Event / Lokasi Booth</th>
+                                <th scope="col" class="px-4 py-3">Metode</th>
+                                <th scope="col" class="px-4 py-3">Kurir</th>
+                                <th scope="col" class="px-4 py-3">Nomor Resi</th>
+                                <th scope="col" class="px-4 py-3">Status Pesanan</th>
+                                <th scope="col" class="px-4 py-3">Estimasi Selesai</th>
+                                <th scope="col" class="px-4 py-3 text-right">Rincian</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-garis bg-white">
+                            @foreach ($fulfillmentOrders as $order)
+                                <tr class="hover:bg-kanvas">
+                                    <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold tabular-nums text-tinta">{{ $order->kode_pesanan }}</td>
+                                    <td class="px-4 py-3 font-medium text-tinta">{{ $order->snapshot_nama_penerima ?? $order->user?->name ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-badan">
+                                        @if ($order->event)
+                                            {{ $order->event->nama_event }}
+                                            @if ($order->event->lokasi_booth_ots)
+                                                ({{ $order->event->lokasi_booth_ots }})
+                                            @endif
+                                        @else
+                                            PO General
+                                        @endif
+                                    </td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-badan">{{ $order->metode_pemenuhan }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-badan">{{ $order->kurir ?? '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-tinta">{{ $order->nomor_resi ?? '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">
+                                        <span class="border border-shibori/40 bg-shibori-muda px-2 py-0.5 text-xs font-medium text-shibori">{{ $order->order_status }}</span>
+                                    </td>
+                                    <td class="whitespace-nowrap px-4 py-3 tabular-nums text-badan">{{ $order->estimasi_selesai?->format('d M Y') ?? '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right">
+                                        <a href="{{ route('owner.orders.show', $order) }}" class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">Lihat Detail</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-4">{{ $fulfillmentOrders->links() }}</div>
+            @endif
+        </section>
     @endif
 </div>
 @endsection

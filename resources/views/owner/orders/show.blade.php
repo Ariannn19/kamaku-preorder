@@ -3,186 +3,214 @@
 @section('title', 'Detail Transaksi ' . $order->kode_pesanan)
 
 @section('content')
-<div>
-    <p>
-        <a href="{{ route('owner.dashboard') }}">&larr; Dashboard Ringkasan</a> |
-        <a href="{{ route('owner.reports') }}">Laporan Bisnis & Produksi</a>
-    </p>
+<div class="space-y-8">
+    <div class="border-b border-garis pb-5">
+        <nav aria-label="Breadcrumb" class="text-xs text-badan">
+            <ol class="flex flex-wrap items-center gap-2">
+                <li><a href="{{ route('owner.dashboard') }}" class="inline-flex min-h-8 items-center hover:text-tinta hover:underline">Dashboard Ringkasan</a></li>
+                <li aria-hidden="true">/</li>
+                <li><a href="{{ route('owner.reports') }}" class="inline-flex min-h-8 items-center hover:text-tinta hover:underline">Laporan Bisnis &amp; Produksi</a></li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" class="font-mono font-medium text-tinta">{{ $order->kode_pesanan }}</li>
+            </ol>
+        </nav>
 
-    <h1>Detail Transaksi: {{ $order->kode_pesanan }}</h1>
-    <p><em>Mode Baca Saja (Read-Only) — Perubahan status pesanan hanya dapat dilakukan oleh Admin.</em></p>
+        <h1 class="mt-2 font-serif text-3xl font-semibold text-tinta">Detail Transaksi: <span class="font-mono text-2xl tabular-nums">{{ $order->kode_pesanan }}</span></h1>
 
-    {{-- 1. Informasi Umum Pesanan --}}
-    <section>
-        <h2>Informasi Pesanan</h2>
-        <table border="1" cellpadding="6" cellspacing="0">
-            <tbody>
-                <tr>
-                    <th>Kode Pesanan</th>
-                    <td>{{ $order->kode_pesanan }}</td>
-                </tr>
-                <tr>
-                    <th>Tanggal Transaksi</th>
-                    <td>{{ $order->created_at?->format('d M Y H:i') }} WIB</td>
-                </tr>
-                <tr>
-                    <th>Status Pembayaran</th>
-                    <td><strong>{{ $order->payment_status }}</strong></td>
-                </tr>
-                <tr>
-                    <th>Status Pemenuhan</th>
-                    <td><strong>{{ $order->order_status }}</strong></td>
-                </tr>
-                <tr>
-                    <th>Event / Sumber PO</th>
-                    <td>
-                        @if ($order->event)
-                        {{ $order->event->nama_event }}
-                        @if ($order->event->lokasi_booth_ots)
-                        (Booth: {{ $order->event->lokasi_booth_ots }})
-                        @endif
-                        @else
-                        PO General (Non-Event)
-                        @endif
-                    </td>
-                </tr>
-                <tr>
-                    <th>Estimasi Selesai</th>
-                    <td>{{ $order->estimasi_selesai?->format('d M Y') ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <th>Catatan Admin</th>
-                    <td>{{ $order->catatan_admin ?? '-' }}</td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
+        <p role="note" class="mt-3 border border-shibori/30 bg-shibori-muda px-4 py-2.5 text-xs font-medium text-tinta">
+            Mode Baca Saja (Read-Only): Perubahan status pesanan hanya dapat dilakukan oleh Admin.
+        </p>
+    </div>
 
-    <br>
+    <div class="grid gap-6 lg:grid-cols-2">
+        {{-- 1. Informasi Umum Pesanan --}}
+        <section aria-labelledby="heading-info-pesanan" class="border border-garis bg-white p-5 sm:p-6">
+            <h2 id="heading-info-pesanan" class="font-serif text-xl font-semibold text-tinta">Informasi Pesanan</h2>
+            <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
 
-    {{-- 2. Informasi Customer & Pengiriman / Pengambilan --}}
-    <section>
-        <h2>Customer & Pemenuhan</h2>
-        <table border="1" cellpadding="6" cellspacing="0">
-            <tbody>
-                <tr>
-                    <th>Akun Customer</th>
-                    <td>
-                        {{ $order->user?->name ?? '-' }}
-                        ({{ $order->user?->email ?? '-' }} / {{ $order->user?->phone ?? '-' }})
-                    </td>
-                </tr>
-                <tr>
-                    <th>Metode Pemenuhan</th>
-                    <td>{{ $order->metode_pemenuhan }}</td>
-                </tr>
-                <tr>
-                    <th>Nama Penerima</th>
-                    <td>{{ $order->snapshot_nama_penerima ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <th>No. Telepon Penerima</th>
-                    <td>{{ $order->snapshot_no_telepon ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <th>Alamat Lengkap</th>
-                    <td>
-                        {{ $order->snapshot_alamat_lengkap ?? '-' }}
-                        {{ $order->snapshot_kode_pos ? '(' . $order->snapshot_kode_pos . ')' : '' }}
-                    </td>
-                </tr>
-                <tr>
-                    <th>Kurir & Nomor Resi</th>
-                    <td>{{ $order->kurir ?? '-' }} / {{ $order->nomor_resi ?? '-' }}</td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
+            <div class="mt-5 overflow-x-auto border border-garis">
+                <table class="min-w-full divide-y divide-garis text-left text-sm">
+                    <tbody class="divide-y divide-garis bg-white">
+                        <tr>
+                            <th scope="row" class="w-44 bg-kanvas px-4 py-3 font-medium text-badan">Kode Pesanan</th>
+                            <td class="px-4 py-3 font-mono font-semibold tabular-nums text-tinta">{{ $order->kode_pesanan }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Tanggal Transaksi</th>
+                            <td class="px-4 py-3 tabular-nums text-tinta">{{ $order->created_at?->format('d M Y H:i') }} WIB</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Status Pembayaran</th>
+                            <td class="px-4 py-3">
+                                <span class="border border-garis bg-kanvas px-2.5 py-0.5 text-xs font-semibold text-tinta">{{ $order->payment_status }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Status Pemenuhan</th>
+                            <td class="px-4 py-3">
+                                <span class="border border-shibori bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold text-shibori">{{ $order->order_status }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Event / Sumber PO</th>
+                            <td class="px-4 py-3 text-tinta">
+                                @if ($order->event)
+                                    {{ $order->event->nama_event }}
+                                    @if ($order->event->lokasi_booth_ots)
+                                        (Booth: {{ $order->event->lokasi_booth_ots }})
+                                    @endif
+                                @else
+                                    PO General (Non-Event)
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Estimasi Selesai</th>
+                            <td class="px-4 py-3 tabular-nums text-tinta">{{ $order->estimasi_selesai?->format('d M Y') ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Catatan Admin</th>
+                            <td class="px-4 py-3 text-tinta">{{ $order->catatan_admin ?? '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <br>
+        {{-- 2. Informasi Customer & Pengiriman / Pengambilan --}}
+        <section aria-labelledby="heading-customer-pemenuhan" class="border border-garis bg-white p-5 sm:p-6">
+            <h2 id="heading-customer-pemenuhan" class="font-serif text-xl font-semibold text-tinta">Customer &amp; Pemenuhan</h2>
+            <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+
+            <div class="mt-5 overflow-x-auto border border-garis">
+                <table class="min-w-full divide-y divide-garis text-left text-sm">
+                    <tbody class="divide-y divide-garis bg-white">
+                        <tr>
+                            <th scope="row" class="w-44 bg-kanvas px-4 py-3 font-medium text-badan">Akun Customer</th>
+                            <td class="px-4 py-3 text-tinta">
+                                <span class="font-medium">{{ $order->user?->name ?? '-' }}</span>
+                                <span class="block text-xs text-badan">({{ $order->user?->email ?? '-' }} / {{ $order->user?->phone ?? '-' }})</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Metode Pemenuhan</th>
+                            <td class="px-4 py-3 font-medium text-tinta">{{ $order->metode_pemenuhan }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Nama Penerima</th>
+                            <td class="px-4 py-3 text-tinta">{{ $order->snapshot_nama_penerima ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">No. Telepon Penerima</th>
+                            <td class="px-4 py-3 tabular-nums text-tinta">{{ $order->snapshot_no_telepon ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Alamat Lengkap</th>
+                            <td class="px-4 py-3 leading-relaxed text-tinta">
+                                {{ $order->snapshot_alamat_lengkap ?? '-' }}
+                                {{ $order->snapshot_kode_pos ? '(' . $order->snapshot_kode_pos . ')' : '' }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="bg-kanvas px-4 py-3 font-medium text-badan">Kurir &amp; Nomor Resi</th>
+                            <td class="px-4 py-3 text-tinta">{{ $order->kurir ?? '-' }} / <span class="font-mono">{{ $order->nomor_resi ?? '-' }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
 
     {{-- 3. Rincian Item Produk & Total Pembayaran --}}
-    <section>
-        <h2>Rincian Item & Pembayaran</h2>
+    <section aria-labelledby="heading-rincian-item" class="border border-garis bg-white p-5 sm:p-6">
+        <h2 id="heading-rincian-item" class="font-serif text-xl font-semibold text-tinta">Rincian Item &amp; Pembayaran</h2>
+        <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+
         @if ($order->items->isEmpty())
-        <p>Tidak ada rincian item produk.</p>
+            <p class="mt-5 text-sm text-badan">Tidak ada rincian item produk.</p>
         @else
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Produk</th>
-                    <th>Warna</th>
-                    <th>Ukuran</th>
-                    <th>Harga Satuan</th>
-                    <th>Qty</th>
-                    <th>Subtotal Item</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($order->items as $item)
-                <tr>
-                    <td>{{ $item->snapshot_nama_produk ?? '-' }}</td>
-                    <td>{{ $item->snapshot_warna ?? '-' }}</td>
-                    <td>{{ $item->snapshot_ukuran ?? '-' }}</td>
-                    <td>Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}</td>
-                    <td>{{ $item->qty }} pcs</td>
-                    <td>Rp {{ number_format((float) $item->subtotal_item, 0, ',', '.') }}</td>
-                </tr>
-                @endforeach
-            </tbody>
-            <tfoot>
-                <tr>
-                    <th colspan="5" align="right">Subtotal Produk</th>
-                    <td>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</td>
-                </tr>
-                <tr>
-                    <th colspan="5" align="right">Ongkos Kirim</th>
-                    <td>Rp {{ number_format((float) $order->ongkos_kirim, 0, ',', '.') }}</td>
-                </tr>
-                <tr>
-                    <th colspan="5" align="right">Total Bayar</th>
-                    <td><strong>Rp {{ number_format((float) $order->total_bayar, 0, ',', '.') }}</strong></td>
-                </tr>
-            </tfoot>
-        </table>
+            <div class="mt-5 overflow-x-auto border border-garis">
+                <table class="min-w-full divide-y divide-garis text-left text-sm">
+                    <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Produk</th>
+                            <th scope="col" class="px-4 py-3">Warna</th>
+                            <th scope="col" class="px-4 py-3">Ukuran</th>
+                            <th scope="col" class="px-4 py-3 text-right">Harga Satuan</th>
+                            <th scope="col" class="px-4 py-3 text-right">Qty</th>
+                            <th scope="col" class="px-4 py-3 text-right">Subtotal Item</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-garis bg-white">
+                        @foreach ($order->items as $item)
+                            <tr class="hover:bg-kanvas">
+                                <td class="px-4 py-3 font-medium text-tinta">{{ $item->snapshot_nama_produk ?? '-' }}</td>
+                                <td class="px-4 py-3 text-badan">{{ $item->snapshot_warna ?? '-' }}</td>
+                                <td class="px-4 py-3 text-badan">{{ $item->snapshot_ukuran ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-badan">{{ $item->qty }} pcs</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-tinta">Rp {{ number_format((float) $item->subtotal_item, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="divide-y divide-garis border-t border-garis bg-kanvas">
+                        <tr>
+                            <th scope="row" colspan="5" class="px-4 py-2.5 text-right font-medium text-badan">Subtotal Produk</th>
+                            <td class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-tinta">Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" colspan="5" class="px-4 py-2.5 text-right font-medium text-badan">Ongkos Kirim</th>
+                            <td class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-tinta">Rp {{ number_format((float) $order->ongkos_kirim, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr class="bg-shibori-muda">
+                            <th scope="row" colspan="5" class="px-4 py-3 text-right font-semibold text-tinta">Total Bayar</th>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-serif text-lg font-semibold tabular-nums text-shibori">Rp {{ number_format((float) $order->total_bayar, 0, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         @endif
     </section>
 
-    <br>
-
     {{-- 4. Riwayat Perubahan Status (Audit Trail) --}}
-    <section>
-        <h2>Riwayat Status Pesanan</h2>
+    <section aria-labelledby="heading-audit-trail" class="border border-garis bg-white p-5 sm:p-6">
+        <h2 id="heading-audit-trail" class="font-serif text-xl font-semibold text-tinta">Riwayat Status Pesanan</h2>
+        <span aria-hidden="true" class="mt-2 block h-0.5 w-10 bg-shibori"></span>
+
         @if ($order->statusLogs->isEmpty())
-        <p>Belum ada riwayat perubahan status.</p>
+            <p class="mt-5 text-sm text-badan">Belum ada riwayat perubahan status.</p>
         @else
-        <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Waktu</th>
-                    <th>Status Lama</th>
-                    <th>Status Baru</th>
-                    <th>Diubah Oleh</th>
-                    <th>Keterangan</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($order->statusLogs as $log)
-                <tr>
-                    <td>{{ $log->created_at?->format('d M Y H:i') }} WIB</td>
-                    <td>{{ $log->status_lama ?? '-' }}</td>
-                    <td>{{ $log->status_baru }}</td>
-                    <td>
-                        {{ $log->changedBy?->name ?? 'Sistem' }}
-                        @if ($log->changedBy?->role)
-                        ({{ $log->changedBy->role }})
-                        @endif
-                    </td>
-                    <td>{{ $log->keterangan ?? '-' }}</td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
+            <div class="mt-5 overflow-x-auto border border-garis">
+                <table class="min-w-full divide-y divide-garis text-left text-sm">
+                    <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Waktu</th>
+                            <th scope="col" class="px-4 py-3">Status Lama</th>
+                            <th scope="col" class="px-4 py-3">Status Baru</th>
+                            <th scope="col" class="px-4 py-3">Diubah Oleh</th>
+                            <th scope="col" class="px-4 py-3">Keterangan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-garis bg-white">
+                        @foreach ($order->statusLogs as $log)
+                            <tr class="hover:bg-kanvas">
+                                <td class="whitespace-nowrap px-4 py-3 tabular-nums text-badan">{{ $log->created_at?->format('d M Y H:i') }} WIB</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-badan">{{ $log->status_lama ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    <span class="border border-shibori/40 bg-shibori-muda px-2 py-0.5 text-xs font-semibold text-shibori">{{ $log->status_baru }}</span>
+                                </td>
+                                <td class="px-4 py-3 text-tinta">
+                                    {{ $log->changedBy?->name ?? 'Sistem' }}
+                                    @if ($log->changedBy?->role)
+                                        <span class="text-xs text-badan">({{ $log->changedBy->role }})</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-badan">{{ $log->keterangan ?? '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </section>
 </div>
