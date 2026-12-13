@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Order;
+use Illuminate\Support\Facades\DB;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Midtrans\Transaction;
 
 class MidtransService
 {
@@ -25,9 +27,9 @@ class MidtransService
         foreach ($order->items as $item) {
             $itemDetails[] = [
                 'id'       => 'ITEM-' . $item->id,
-                'price'    => (int) round($item->harga_satuan ?? ($item->subtotal / max(1, $item->qty))),
-                'quantity' => (int) ($item->qty ?? $item->jumlah ?? 1),
-                'name'     => mb_substr($item->nama_produk ?? 'Produk KamaKu', 0, 50),
+                'price'    => (int) round($item->harga_satuan ?? ($item->subtotal_item / max(1, $item->qty))),
+                'quantity' => (int) ($item->qty ?? 1),
+                'name'     => mb_substr($item->snapshot_nama_produk ?? 'Produk KamaKu', 0, 50),
             ];
         }
 
@@ -40,7 +42,6 @@ class MidtransService
             ];
         }
 
-        // Selisih biaya tambahan / adding charge Midtrans jika total_bayar > subtotal + ongkir
         $selisihBiaya = (int) round($order->total_bayar) - collect($itemDetails)->sum(fn ($i) => $i['price'] * $i['quantity']);
         if ($selisihBiaya > 0) {
             $itemDetails[] = [
@@ -67,6 +68,9 @@ class MidtransService
                 'unit'       => 'minutes',
                 'duration'   => 60,
             ],
+            'callbacks' => [
+                'finish' => route('customer.orders.index'),
+            ],
         ];
 
         $snapToken = Snap::getSnapToken($params);
@@ -77,5 +81,45 @@ class MidtransService
         ]);
 
         return $snapToken;
+    }
+
+    /**
+     * Sinkronisasi status transaksi langsung dari Midtrans Status API (berguna saat pengujian localhost).
+     */
+    public function syncTransactionStatus(Order $order): Order
+    {
+        if ($order->payment_status === 'settlement' || ! config('midtrans.server_key')) {
+            return $order;
+        }
+
+        $statusResponse = (object) Transaction::status($order->kode_pesanan);
+        $transactionStatus = $statusResponse->transaction_status ?? null;
+        $fraudStatus = $statusResponse->fraud_status ?? null;
+
+        DB::transaction(function () use ($order, $transactionStatus, $fraudStatus): void {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $lockedOrder || $lockedOrder->payment_status === 'settlement') {
+                return;
+            }
+
+            if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
+                $lockedOrder->update([
+                    'payment_status' => 'settlement',
+                    'order_status'   => 'diproduksi',
+                ]);
+            } elseif ($transactionStatus === 'expire') {
+                $lockedOrder->update([
+                    'payment_status' => 'expire',
+                    'order_status'   => 'dibatalkan',
+                ]);
+            } elseif (in_array($transactionStatus, ['cancel', 'deny'], true)) {
+                $lockedOrder->update([
+                    'payment_status' => 'cancel',
+                    'order_status'   => 'dibatalkan',
+                ]);
+            }
+        });
+
+        return $order->fresh();
     }
 }
