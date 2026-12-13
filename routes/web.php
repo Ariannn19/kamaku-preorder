@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\VariantApiController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
 use App\Models\Order;
@@ -46,66 +47,11 @@ Route::middleware(['auth', 'role:customer'])
     ->group(function (): void {
         Route::get('/dashboard', fn () => redirect()->route('customer.orders.index'))->name('dashboard');
 
-        // Keranjang
-        Route::view('/keranjang', 'customer.checkout.cart')->name('cart.index');
-        Route::post('/keranjang', function (Request $request) {
-            $variantId = (int) $request->input('product_variant_id', $request->input('variant_id'));
-            $qty = max(1, (int) $request->input('qty', 1));
-            $variant = ProductVariant::with('product.event')->find($variantId);
-
-            if ($variant && $variant->product) {
-                $cart = session('cart', []);
-                $hargaAktif = $variant->harga_diskon
-                    ?? $variant->harga_normal
-                    ?? $variant->product->harga_diskon
-                    ?? $variant->product->harga_normal
-                    ?? 0;
-
-                if (isset($cart[$variant->id])) {
-                    $cart[$variant->id]['qty'] += $qty;
-                } else {
-                    $cart[$variant->id] = [
-                        'variant_id' => $variant->id,
-                        'nama_produk' => $variant->product->nama_produk,
-                        'warna' => $variant->warna ?? '-',
-                        'ukuran' => $variant->ukuran ?? '-',
-                        'harga_satuan' => (float) $hargaAktif,
-                        'qty' => $qty,
-                        'max_qty' => max(1, (int) ($variant->kuota ?? 99)),
-                        'gambar' => $variant->product->gambar_utama ?? null,
-                        'event_nama' => $variant->product->event?->nama_event,
-                    ];
-                }
-
-                session(['cart' => $cart]);
-            }
-
-            return redirect()->route('customer.cart.index')
-                ->with('success', 'Produk berhasil ditambahkan ke keranjang.');
-        })->name('cart.store');
-
-        Route::patch('/keranjang/{variant}', function (Request $request, int $variant) {
-            $cart = session('cart', []);
-
-            if (isset($cart[$variant])) {
-                $maxQty = max(1, (int) ($cart[$variant]['max_qty'] ?? 99));
-                $qty = max(1, min($maxQty, (int) $request->input('qty', 1)));
-                $cart[$variant]['qty'] = $qty;
-                session(['cart' => $cart]);
-            }
-
-            return redirect()->route('customer.cart.index')
-                ->with('success', 'Jumlah produk di keranjang diperbarui.');
-        })->name('cart.update');
-
-        Route::delete('/keranjang/{variant}', function (int $variant) {
-            $cart = session('cart', []);
-            unset($cart[$variant]);
-            session(['cart' => $cart]);
-
-            return redirect()->route('customer.cart.index')
-                ->with('success', 'Produk dihapus dari keranjang.');
-        })->name('cart.destroy');
+        // Keranjang Belanja (T-08b)
+        Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+        Route::post('/keranjang', [CartController::class, 'store'])->name('cart.store');
+        Route::patch('/keranjang/{variant}', [CartController::class, 'update'])->name('cart.update');
+        Route::delete('/keranjang/{variant}', [CartController::class, 'destroy'])->name('cart.destroy');
 
         // Checkout & Simpan Alamat Baru
         Route::view('/checkout', 'customer.checkout.index')->name('checkout.index');
