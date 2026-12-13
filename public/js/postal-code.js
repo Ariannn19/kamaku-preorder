@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (tone === "warning") {
             statusText.classList.add("text-amber-800");
         } else {
-            statusText.classList.add("text-stone-600");
+            statusText.classList.add("text-badan");
         }
     };
 
@@ -50,10 +50,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className =
-                "flex w-full items-center justify-between border-b border-stone-200 px-3 py-2 text-left text-xs text-tinta last:border-b-0 hover:bg-stone-100";
+                "flex min-h-11 w-full items-center justify-between border-b border-garis px-3 py-2 text-left text-xs text-tinta last:border-b-0 hover:bg-shibori-muda";
             btn.innerHTML = `
                 <span class="font-medium">${item.kelurahan_desa}</span>
-                <span class="text-stone-500">Kec. ${item.kecamatan}</span>
+                <span class="text-badan">Kec. ${item.kecamatan}</span>
             `;
             btn.addEventListener("click", () => {
                 kelurahanInput.value = item.kelurahan_desa;
