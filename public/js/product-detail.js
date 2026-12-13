@@ -14,11 +14,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const setActiveButtonStyle = (activeBtn) => {
         variantButtons.forEach((btn) => {
-            btn.classList.remove('border-sogan', 'bg-sogan/5', 'font-semibold', 'text-sogan');
-            btn.classList.add('border-stone-300', 'bg-white', 'text-tinta');
+            btn.classList.remove('border-shibori', 'bg-shibori-muda', 'font-semibold', 'text-shibori');
+            btn.classList.add('border-slate-500', 'bg-white', 'text-tinta');
+            btn.setAttribute('aria-pressed', 'false');
         });
-        activeBtn.classList.remove('border-stone-300', 'bg-white', 'text-tinta');
-        activeBtn.classList.add('border-sogan', 'bg-sogan/5', 'font-semibold', 'text-sogan');
+        activeBtn.classList.remove('border-slate-500', 'bg-white', 'text-tinta');
+        activeBtn.classList.add('border-shibori', 'bg-shibori-muda', 'font-semibold', 'text-shibori');
+        activeBtn.setAttribute('aria-pressed', 'true');
     };
 
     const fetchVariantDetail = async (variantId) => {
