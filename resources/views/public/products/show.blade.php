@@ -3,40 +3,44 @@
 @section('title', $product->nama_produk . ' | KamaKu')
 
 @section('content')
-<div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+<div class="py-2">
     {{-- Breadcrumb --}}
-    <nav class="mb-6 flex items-center gap-2 text-sm text-stone-500">
-        <a href="{{ route('home') }}" class="hover:text-sogan">Beranda</a>
-        <span>/</span>
-        <a href="{{ route('products.index') }}" class="hover:text-sogan">Katalog</a>
-        <span>/</span>
-        <span class="font-medium text-tinta">{{ $product->nama_produk }}</span>
+    <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-2 text-sm text-badan">
+        <a href="{{ route('home') }}" class="inline-flex min-h-8 items-center hover:text-shibori hover:underline">Beranda</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ route('products.index') }}" class="inline-flex min-h-8 items-center hover:text-shibori hover:underline">Katalog</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" class="font-medium text-tinta">{{ $product->nama_produk }}</span>
     </nav>
 
     <div class="grid grid-cols-1 gap-10 lg:grid-cols-2">
         {{-- Kolom Kiri: Foto Produk & Size Chart --}}
         <div class="space-y-4">
-            <div class="aspect-[4/5] w-full overflow-hidden border border-stone-200 bg-stone-100">
+            <div class="aspect-[4/5] w-full overflow-hidden border border-garis bg-shibori-muda">
                 @if($product->foto_produk)
                     <img src="{{ asset('storage/' . $product->foto_produk) }}"
                          alt="{{ $product->nama_produk }}"
+                         width="800"
+                         height="1000"
+                         fetchpriority="high"
                          class="h-full w-full object-cover">
                 @else
-                    <div class="flex h-full items-center justify-center text-sm text-stone-400">
+                    <div class="flex h-full items-center justify-center text-sm text-badan">
                         Foto belum tersedia
                     </div>
                 @endif
             </div>
 
             @if($product->size_chart)
-                <details class="border border-stone-200 bg-white p-4">
-                    <summary class="cursor-pointer text-sm font-semibold text-tinta">
+                <details class="border border-garis bg-white p-4">
+                    <summary class="flex min-h-11 items-center text-sm font-semibold text-tinta">
                         Lihat Panduan Ukuran (Size Chart)
                     </summary>
                     <div class="mt-3">
                         <img src="{{ asset('storage/' . $product->size_chart) }}"
                              alt="Size Chart {{ $product->nama_produk }}"
-                             class="w-full border border-stone-100">
+                             loading="lazy"
+                             class="w-full border border-garis">
                     </div>
                 </details>
             @endif
@@ -47,55 +51,55 @@
             {{-- Lencana Status PO & Event --}}
             <div class="flex flex-wrap items-center gap-2">
                 @if($product->po_status === 'open')
-                    <span class="bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">PO Dibuka</span>
+                    <span class="border border-shibori bg-shibori px-2.5 py-1 text-xs font-semibold text-white">PO Dibuka</span>
                 @elseif($product->po_status === 'coming_soon')
-                    <span class="bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Segera Buka</span>
+                    <span class="border border-shibori bg-white px-2.5 py-1 text-xs font-semibold text-shibori">Segera Buka</span>
                 @else
-                    <span class="bg-stone-200 px-2.5 py-1 text-xs font-semibold text-stone-700">PO Ditutup</span>
+                    <span class="border border-garis bg-shibori-muda px-2.5 py-1 text-xs font-semibold text-badan">PO Ditutup</span>
                 @endif
 
                 @if($product->event)
-                    <span class="border border-sogan/30 bg-sogan/5 px-2.5 py-1 text-xs font-medium text-sogan">
+                    <span class="border border-shibori bg-shibori-muda px-2.5 py-1 text-xs font-medium text-shibori">
                         Event: {{ $product->event->nama_event }}
                     </span>
                 @endif
 
                 @foreach($product->categories as $category)
-                    <span class="bg-stone-100 px-2.5 py-1 text-xs text-stone-600">{{ $category->nama_kategori }}</span>
+                    <span class="border border-garis bg-white px-2.5 py-1 text-xs text-badan">{{ $category->nama_kategori }}</span>
                 @endforeach
             </div>
 
             <h1 class="mt-3 font-serif text-3xl font-semibold text-tinta">{{ $product->nama_produk }}</h1>
 
             @if($product->tagline)
-                <p class="mt-1 text-sm italic text-stone-600">{{ $product->tagline }}</p>
+                <p class="mt-1 text-sm italic text-badan">{{ $product->tagline }}</p>
             @endif
 
             {{-- Blok Harga Dinamis (Diperbarui via fetch) --}}
             @php
                 $firstVariant = $product->variants->first();
             @endphp
-            <div class="mt-5 border-y border-stone-200 py-4">
+            <div class="mt-5 border-y border-garis py-4">
                 @if($firstVariant)
                     <div class="flex items-baseline gap-3">
-                        <span id="variant-active-price" class="text-2xl font-bold text-sogan">
+                        <span id="variant-active-price" class="text-2xl font-semibold tabular-nums text-shibori">
                             Rp {{ number_format((float) $firstVariant->harga_aktif, 0, ',', '.') }}
                         </span>
                         <span id="variant-normal-price"
-                              class="text-sm text-stone-400 line-through {{ $firstVariant->harga_diskon ? '' : 'hidden' }}">
+                              class="text-sm tabular-nums text-badan line-through {{ $firstVariant->harga_diskon ? '' : 'hidden' }}">
                             Rp {{ number_format((float) $firstVariant->harga_normal, 0, ',', '.') }}
                         </span>
                     </div>
                 @else
-                    <p class="text-sm text-stone-500">Varian harga belum diatur.</p>
+                    <p class="text-sm text-badan">Varian harga belum diatur.</p>
                 @endif
 
-                <div class="mt-2 flex flex-wrap gap-4 text-xs text-stone-600">
+                <div class="mt-2 flex flex-wrap gap-4 text-xs text-badan">
                     @if($product->estimasi_produksi)
-                        <span>Estimasi Produksi: <strong>{{ $product->estimasi_produksi }}</strong></span>
+                        <span>Estimasi Produksi: <strong class="text-tinta">{{ $product->estimasi_produksi }}</strong></span>
                     @endif
                     @if($product->tanggal_tutup_po)
-                        <span>Tutup PO: <strong>{{ $product->tanggal_tutup_po->format('d M Y, H:i') }} WIB</strong></span>
+                        <span>Tutup PO: <strong class="tabular-nums text-tinta">{{ $product->tanggal_tutup_po->format('d M Y, H:i') }} WIB</strong></span>
                     @endif
                 </div>
             </div>
@@ -114,24 +118,25 @@
 
                     {{-- Pilihan Varian (Warna - Ukuran) --}}
                     <div>
-                        <div class="mb-2 flex items-center justify-between">
-                            <label class="text-sm font-semibold text-tinta">Pilih Varian (Warna & Ukuran)</label>
+                        <div class="mb-2 flex items-center justify-between gap-3">
+                            <p id="variant-label" class="text-sm font-semibold text-tinta">Pilih Varian (Warna & Ukuran)</p>
                             <span id="variant-stock-badge"
                                   class="text-xs font-semibold {{ ($firstVariant->sisa_kuota === null || $firstVariant->sisa_kuota > 0) ? 'text-emerald-700' : 'text-red-600' }}">
                                 {{ ($firstVariant->sisa_kuota === null || $firstVariant->sisa_kuota > 0) ? 'Tersedia' : 'Kuota Penuh' }}
                             </span>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3" id="variant-options">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3" id="variant-options" role="group" aria-labelledby="variant-label">
                             @foreach($product->variants as $variant)
                                 @php
                                     $habis = $variant->sisa_kuota !== null && $variant->sisa_kuota <= 0;
                                 @endphp
                                 <button type="button"
                                         data-variant-id="{{ $variant->id }}"
-                                        class="variant-btn border px-3 py-2.5 text-left text-sm transition {{ $loop->first ? 'border-sogan bg-sogan/5 font-semibold text-sogan' : 'border-stone-300 bg-white text-tinta hover:border-sogan' }} {{ $habis ? 'opacity-50' : '' }}">
-                                    <span class="block">{{ $variant->warna }} — {{ $variant->ukuran }}</span>
-                                    <span class="mt-0.5 block text-xs {{ $habis ? 'text-red-600' : 'text-stone-500' }}">
+                                        aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                                        class="variant-btn min-h-11 border px-3 py-2.5 text-left text-sm {{ $loop->first ? 'border-shibori bg-shibori-muda font-semibold text-shibori' : 'border-slate-500 bg-white text-tinta hover:border-shibori' }} {{ $habis ? 'opacity-75' : '' }}">
+                                    <span class="block">{{ $variant->warna }} / {{ $variant->ukuran }}</span>
+                                    <span class="mt-0.5 block text-xs tabular-nums {{ $habis ? 'text-red-700' : 'text-badan' }}">
                                         {{ $habis ? 'Kuota Penuh' : 'Rp ' . number_format((float) $variant->harga_aktif, 0, ',', '.') }}
                                     </span>
                                 </button>
@@ -143,7 +148,7 @@
                     <div>
                         <label for="order-qty" class="block text-sm font-semibold text-tinta">
                             Jumlah Pesanan
-                            <span id="max-qty-hint" class="font-normal text-xs text-stone-500">
+                            <span id="max-qty-hint" class="text-xs font-normal text-badan">
                                 (Maks. {{ $product->maks_qty_per_order ?? 10 }} pcs/order)
                             </span>
                         </label>
@@ -154,7 +159,7 @@
                                    value="1"
                                    min="1"
                                    max="{{ $product->maks_qty_per_order ?? 10 }}"
-                                   class="w-28 border border-stone-300 px-3 py-2 text-sm text-tinta focus:border-sogan focus:outline-none">
+                                   class="min-h-11 w-28 border border-slate-500 bg-white px-3 py-2 text-sm tabular-nums text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori disabled:bg-slate-100 disabled:text-badan">
                         </div>
                     </div>
 
@@ -164,12 +169,12 @@
                             <button type="submit"
                                     id="submit-cart-btn"
                                     {{ $product->po_status !== 'open' ? 'disabled' : '' }}
-                                    class="flex min-h-11 w-full items-center justify-center bg-sogan px-6 text-sm font-semibold text-white transition hover:bg-sogan-tua disabled:cursor-not-allowed disabled:bg-stone-300">
+                                    class="flex min-h-11 w-full items-center justify-center bg-shibori px-6 text-sm font-semibold text-white hover:bg-shibori-tua active:bg-tinta disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700">
                                 {{ $product->po_status === 'open' ? 'Tambah ke Keranjang Pre-Order' : 'Pre-Order Tidak Tersedia' }}
                             </button>
                         @else
                             <a href="{{ route('login') }}"
-                               class="flex min-h-11 w-full items-center justify-center bg-sogan px-6 text-sm font-semibold text-white transition hover:bg-sogan-tua">
+                               class="flex min-h-11 w-full items-center justify-center bg-shibori px-6 text-sm font-semibold text-white hover:bg-shibori-tua active:bg-tinta">
                                 Masuk untuk Memesan Pre-Order
                             </a>
                         @endauth
@@ -178,17 +183,17 @@
             @endif
 
             {{-- Narasi & Isi Paket --}}
-            <div class="mt-8 space-y-4 border-t border-stone-200 pt-6 text-sm leading-relaxed text-stone-700">
+            <div class="mt-8 space-y-4 border-t border-garis pt-6 text-sm leading-relaxed text-badan">
                 @if($product->narasi)
                     <div>
-                        <h2 class="font-semibold text-tinta">Tentang Koleksi Ini</h2>
+                        <h2 class="font-serif text-lg font-semibold text-tinta">Tentang Koleksi Ini</h2>
                         <p class="mt-1 whitespace-pre-line">{{ $product->narasi }}</p>
                     </div>
                 @endif
 
                 @if($product->isi_paket)
                     <div>
-                        <h2 class="font-semibold text-tinta">Isi dalam Paket</h2>
+                        <h2 class="font-serif text-lg font-semibold text-tinta">Isi dalam Paket</h2>
                         <p class="mt-1 whitespace-pre-line">{{ $product->isi_paket }}</p>
                     </div>
                 @endif
