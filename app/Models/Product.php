@@ -61,6 +61,7 @@ class Product extends Model
 
     public function getPoStatusAttribute(): string
     {
+
         if ($this->is_po_closed_manual || $this->status_katalog === 'diarsipkan') {
             return 'closed';
         }
@@ -81,6 +82,20 @@ class Product extends Model
 
         if ($this->tanggal_buka_po !== null && $now->lessThan($this->tanggal_buka_po)) {
             return 'coming_soon';
+        }
+
+        if ($this->tanggal_buka_po !== null && $now->lessThan($this->tanggal_buka_po)) {
+            return 'coming_soon';
+        }
+
+        if ($this->variants->isNotEmpty()) {
+            $hasAvailableVariant = $this->variants->contains(
+                fn ($variant) => $variant->kuota_po === null || $variant->kuota_terpakai < $variant->kuota_po
+            );
+
+            if (! $hasAvailableVariant) {
+                return 'closed';
+            }
         }
 
         return 'open';
