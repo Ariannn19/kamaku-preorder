@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\VariantApiController;
@@ -90,6 +91,11 @@ Route::middleware(['auth', 'role:admin,owner'])
             Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])
                 ->name('products.duplicate');
         });
+
+        // Kelola Operasional Pesanan (T-11)
+        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
+        Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
     });
 
 // Area Khusus Owner (kelola akun admin, laporan keuangan/omzet)
