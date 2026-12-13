@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\VariantApiController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\PublicController;
 use App\Models\Order;
@@ -47,7 +48,6 @@ Route::middleware(['auth', 'role:customer'])
 
         // Keranjang
         Route::view('/keranjang', 'customer.checkout.cart')->name('cart.index');
-
         Route::post('/keranjang', function (Request $request) {
             $variantId = (int) $request->input('product_variant_id', $request->input('variant_id'));
             $qty = max(1, (int) $request->input('qty', 1));
@@ -110,34 +110,12 @@ Route::middleware(['auth', 'role:customer'])
         // Checkout & Simpan Alamat Baru
         Route::view('/checkout', 'customer.checkout.index')->name('checkout.index');
 
-        Route::post('/alamat', function (Request $request) {
-            $validated = $request->validate([
-                'label_alamat' => ['required', 'string', 'max:50'],
-                'nama_penerima' => ['required', 'string', 'max:255'],
-                'no_telepon' => ['required', 'string', 'max:20'],
-                'provinsi' => ['required', 'string', 'max:255'],
-                'kota_kabupaten' => ['required', 'string', 'max:255'],
-                'kecamatan' => ['required', 'string', 'max:255'],
-                'kelurahan_desa' => ['required', 'string', 'max:255'],
-                'kode_pos' => ['required', 'string', 'max:10'],
-                'alamat_rincian' => ['required', 'string'],
-            ]);
-
-            $isDefault = $request->boolean('is_default');
-            if ($isDefault) {
-                UserAddress::where('user_id', auth()->id())->update(['is_default' => false]);
-            }
-
-            UserAddress::create([
-                ...$validated,
-                'user_id' => auth()->id(),
-                'is_default' => $isDefault || ! UserAddress::where('user_id', auth()->id())->exists(),
-            ]);
-
-            return redirect()->route('customer.checkout.index')
-                ->with('success', 'Alamat pengiriman baru berhasil disimpan.');
-        })->name('addresses.store');
-
+        // Buku Alamat Pengiriman (T-08a)
+        Route::get('/alamat', [AddressController::class, 'index'])->name('addresses.index');
+        Route::post('/alamat', [AddressController::class, 'store'])->name('addresses.store');
+        Route::put('/alamat/{address}', [AddressController::class, 'update'])->name('addresses.update');
+        Route::patch('/alamat/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.set-default');
+        Route::delete('/alamat/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
         Route::post('/checkout', function (Request $request) {
             $cart = session('cart', []);
             if (empty($cart)) {
@@ -161,7 +139,7 @@ Route::middleware(['auth', 'role:customer'])
             $ongkir = $metode === 'ekspedisi' ? 15000 : 0;
 
             $order = Order::create([
-                'kode_pesanan' => 'KMK-' . now()->format('YmdHis') . '-' . random_int(10, 99),
+                'kode_pesanan' => 'KMK-'.now()->format('YmdHis').'-'.random_int(10, 99),
                 'user_id' => auth()->id(),
                 'metode_pemenuhan' => $metode,
                 'snapshot_nama_penerima' => $address?->nama_penerima,
@@ -204,11 +182,11 @@ Route::middleware(['auth', 'role:customer'])
                 if (config('midtrans.server_key')) {
                     app(MidtransService::class)->createSnapToken($order);
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 report($e);
 
                 return redirect()->route('customer.orders.index')
-                    ->with('success', 'Pesanan dibuat, namun token pembayaran Midtrans gagal dibuat: ' . $e->getMessage());
+                    ->with('success', 'Pesanan dibuat, namun token pembayaran Midtrans gagal dibuat: '.$e->getMessage());
             }
 
             return redirect()->route('customer.orders.index', ['pay' => $order->kode_pesanan])
@@ -229,7 +207,7 @@ Route::middleware(['auth', 'role:customer'])
                 foreach ($pendingOrders as $pendingOrder) {
                     try {
                         $midtrans->syncTransactionStatus($pendingOrder);
-                    } catch (\Throwable $e) {
+                    } catch (Throwable $e) {
                         // Abaikan jika transaksi belum dibuat di sisi Midtrans (404)
                     }
                 }
