@@ -2,114 +2,112 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Event;
-use App\Models\ProductVariant;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() ?? false;
+        return true;
     }
 
     public function rules(): array
     {
         return [
-            'event_id' => ['nullable', 'exists:events,id'],
-            'nama_produk' => ['required', 'string', 'max:255'],
-            'tagline' => ['nullable', 'string', 'max:255'],
+            'event_id' => ['nullable', Rule::exists('events', 'id')->whereNull('deleted_at')],
+            'categories' => ['required', 'array', 'min:1'],
+            'categories.*' => ['exists:categories,id'],
+
+            'nama_produk' => ['required', 'string', 'max:200'],
             'narasi' => ['nullable', 'string'],
             'isi_paket' => ['nullable', 'string'],
-            'estimasi_produksi' => ['nullable', 'string', 'max:255'],
+            'tagline' => ['nullable', 'string', 'max:150'],
+            'estimasi_produksi' => ['nullable', 'string', 'max:100'],
             'foto_produk' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'size_chart' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+
+            'ikuti_jadwal_event' => ['nullable', 'boolean'],
             'tanggal_buka_po' => ['nullable', 'date'],
-            'tanggal_tutup_po' => ['nullable', 'date', 'after_or_equal:tanggal_buka_po'],
-            'maks_qty_per_order' => ['nullable', 'integer', 'min:1'],
-            'status_katalog' => ['required', 'in:aktif,diarsipkan'],
-            'categories' => ['nullable', 'array'],
-            'categories.*' => ['exists:categories,id'],
+            'tanggal_tutup_po' => [
+                'nullable',
+                'date',
+                Rule::when($this->filled('tanggal_buka_po'), 'after_or_equal:tanggal_buka_po'),
+            ],
+            'is_po_open' => ['nullable', 'boolean'],
+            'status_katalog' => ['nullable', 'in:aktif,diarsipkan'],
 
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => ['nullable', 'integer', 'exists:product_variants,id'],
-            'variants.*.warna' => ['required', 'string', 'max:50'],
-            'variants.*.ukuran' => ['required', 'string', 'max:20'],
-            'variants.*.kuota_po' => ['nullable', 'integer', 'min:1'],
-            'variants.*.harga_normal' => ['required', 'numeric', 'min:0'],
-            'variants.*.harga_diskon' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.nama_varian' => ['required', 'string', 'max:80'],
+            'variants.*.foto_varian' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+
+            'variants.*.details' => ['required', 'array', 'min:1'],
+            'variants.*.details.*.id' => ['nullable', 'integer', 'exists:product_variant_details,id'],
+            'variants.*.details.*.spesifikasi' => ['required', 'string', 'max:80'],
+            'variants.*.details.*.harga_asli' => ['required', 'integer', 'min:1'],
+            'variants.*.details.*.harga_promo' => ['nullable', 'integer', 'min:1'],
+            'variants.*.details.*.berat_gram' => ['required', 'integer', 'min:1'],
+            'variants.*.details.*.is_unlimited' => ['nullable', 'boolean'],
+            'variants.*.details.*.sisa_quantity' => ['nullable', 'integer', 'min:0'],
+            'variants.*.details.*.terpakai_awal' => ['nullable', 'integer', 'min:0'],
         ];
     }
 
-    public function withValidator($validator): void
+    public function messages(): array
     {
-        $validator->after(function ($validator) {
-            $this->validateEventDeadline($validator);
-            $this->validateVariants($validator);
+        return [
+            'categories.required' => 'Pilih minimal satu kategori produk.',
+            'variants.required' => 'Tambahkan minimal satu variant produk.',
+            'variants.*.details.required' => 'Setiap variant wajib memiliki minimal satu detail.',
+            'variants.*.details.*.berat_gram.min' => 'Berat minimal 1 gram untuk perhitungan ongkos kirim.',
+            'variants.*.details.*.sisa_quantity.min' => 'Sisa stok minimal 0.',
+            'tanggal_tutup_po.after_or_equal' => 'Tanggal tutup PO tidak boleh lebih awal dari tanggal buka PO.',
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            foreach ($this->input('variants', []) as $vIndex => $variant) {
+                $seenSpecs = [];
+
+                foreach ($variant['details'] ?? [] as $dIndex => $detail) {
+                    $this->validateDetailRow($validator, $vIndex, $dIndex, $detail, $seenSpecs);
+                }
+            }
         });
     }
 
-    private function validateEventDeadline($validator): void
-    {
-        if (! $this->filled('event_id') || ! $this->filled('tanggal_tutup_po')) {
-            return;
+    private function validateDetailRow(
+        Validator $validator,
+        int|string $vIndex,
+        int|string $dIndex,
+        array $detail,
+        array &$seenSpecs
+    ): void {
+        $prefix = "variants.{$vIndex}.details.{$dIndex}";
+
+        $specKey = mb_strtolower(trim((string) ($detail['spesifikasi'] ?? '')));
+        if ($specKey !== '' && isset($seenSpecs[$specKey])) {
+            $validator->errors()->add("{$prefix}.spesifikasi", 'Spesifikasi tidak boleh ganda dalam satu variant.');
+        }
+        $seenSpecs[$specKey] = true;
+
+        $hargaAsli = (int) ($detail['harga_asli'] ?? 0);
+        $hargaPromo = $detail['harga_promo'] ?? null;
+        if ($hargaPromo !== null && $hargaPromo !== '' && (int) $hargaPromo >= $hargaAsli) {
+            $validator->errors()->add("{$prefix}.harga_promo", 'Harga promo harus lebih kecil dari harga asli.');
         }
 
-        $event = Event::find($this->input('event_id'));
-        if (! $event || ! $event->tanggal_berakhir) {
-            return;
-        }
-
-        $tutupPo = Carbon::parse($this->input('tanggal_tutup_po'), 'Asia/Jakarta');
-        $akhirEvent = $event->tanggal_berakhir->copy()->endOfDay();
-
-        if ($tutupPo->gt($akhirEvent)) {
+        $isUnlimited = filter_var($detail['is_unlimited'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $sisa = $detail['sisa_quantity'] ?? null;
+        if (! $isUnlimited && ($sisa === null || $sisa === '')) {
             $validator->errors()->add(
-                'tanggal_tutup_po',
-                'Tanggal tutup PO tidak boleh melebihi tanggal berakhir event ('.$akhirEvent->format('d M Y').').'
+                "{$prefix}.sisa_quantity",
+                'Isi jumlah sisa stok (minimal 0) atau centang Tanpa Batas.'
             );
-        }
-    }
-
-    private function validateVariants($validator): void
-    {
-        $seenCombinations = [];
-
-        foreach ($this->input('variants', []) as $index => $variant) {
-            $warna = strtolower(trim($variant['warna'] ?? ''));
-            $ukuran = strtolower(trim($variant['ukuran'] ?? ''));
-            $comboKey = $warna.'|'.$ukuran;
-
-            if ($warna !== '' && $ukuran !== '') {
-                if (in_array($comboKey, $seenCombinations, true)) {
-                    $validator->errors()->add(
-                        "variants.$index.ukuran",
-                        'Kombinasi warna dan ukuran tidak boleh duplikat dalam satu katalog.'
-                    );
-                }
-                $seenCombinations[] = $comboKey;
-            }
-
-            $hargaNormal = (float) ($variant['harga_normal'] ?? 0);
-            $hargaDiskon = $variant['harga_diskon'] ?? null;
-
-            if ($hargaDiskon !== null && $hargaDiskon !== '' && (float) $hargaDiskon >= $hargaNormal) {
-                $validator->errors()->add(
-                    "variants.$index.harga_diskon",
-                    'Harga diskon harus lebih kecil daripada harga normal (BR-04).'
-                );
-            }
-
-            if (! empty($variant['id']) && isset($variant['kuota_po']) && $variant['kuota_po'] !== '') {
-                $existing = ProductVariant::find($variant['id']);
-                if ($existing && (int) $variant['kuota_po'] < $existing->kuota_terpakai) {
-                    $validator->errors()->add(
-                        "variants.$index.kuota_po",
-                        "Kuota PO tidak boleh lebih kecil dari kuota yang sudah terpakai ({$existing->kuota_terpakai})."
-                    );
-                }
-            }
         }
     }
 }

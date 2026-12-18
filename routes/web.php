@@ -83,16 +83,11 @@ Route::middleware(['auth', 'role:admin,owner'])
         Route::resource('categories', CategoryController::class)->except(['show', 'create', 'edit']);
 
         // Khusus Admin (Owner dilarang CRUD katalog, varian PO, dan ubah status pesanan)
-        Route::middleware('role:admin')->group(function () {
-            Route::resource('products', ProductController::class);
-            Route::patch('products/{product}/toggle-close', [ProductController::class, 'toggleCloseManual'])
-                ->name('products.toggle-close');
-            Route::patch('products/{product}/archive', [ProductController::class, 'archive'])
-                ->name('products.archive');
-            Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])
-                ->name('products.duplicate');
-            Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
-        });
+        Route::resource('products', ProductController::class)->except(['show']);
+        Route::patch('products/{product}/quantities', [ProductController::class, 'updateProductQuantities'])
+            ->name('products.quantities.update');
+        Route::patch('products/{product}/archive', [ProductController::class, 'archive'])
+            ->name('products.archive');
 
         // Kelola Operasional Pesanan & Laporan (T-11 & T-14)
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
