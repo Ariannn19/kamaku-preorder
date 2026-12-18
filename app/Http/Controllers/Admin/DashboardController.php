@@ -6,14 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\ProductVariant;
+use App\Models\ProductVariantDetail;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     public function index(): View
     {
-        // 1. Ringkasan Metrik Operasional Pesanan & Katalog
+        // 1. Ringkasan Metrik Operasional Pesanan & Produk
         $stats = [
             'perlu_diproduksi' => Order::where('order_status', 'diproduksi')->count(),
             'siap_diambil_ots' => Order::where('order_status', 'siap_diambil')->count(),
@@ -21,7 +21,7 @@ class DashboardController extends Controller
             'dalam_pengiriman' => Order::where('order_status', 'dikirim')->count(),
         ];
 
-        $activeProductsCount = Product::with(['event', 'variants'])
+        $activeProductsCount = Product::with(['event', 'variants.details'])
             ->where('status_katalog', '!=', 'diarsipkan')
             ->get()
             ->filter(fn (Product $product): bool => $product->po_status === 'open')
@@ -35,16 +35,16 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
-        // 3. Pantauan Varian PO dengan Pemakaian Kuota Tertinggi (Hampir Penuh / Habis)
-        $criticalVariants = ProductVariant::with('product.event')
-            ->whereNotNull('kuota_po')
-            ->where('kuota_po', '>', 0)
-            ->whereHas('product', function ($query): void {
+        // 3. Pantauan Detail Produk PO dengan Pemakaian Stok Tertinggi (Hampir Penuh / Habis)
+        $criticalVariants = ProductVariantDetail::with('variant.product.event')
+            ->whereNotNull('quantity')
+            ->where('quantity', '>', 0)
+            ->whereHas('variant.product', function ($query): void {
                 $query->where('status_katalog', '!=', 'diarsipkan')
-                    ->where('is_po_closed_manual', false);
+                    ->where('is_po_open', true);
             })
-            ->orderByRaw('(kuota_terpakai / kuota_po) DESC')
-            ->orderByDesc('kuota_terpakai')
+            ->orderByRaw('(quantity_terpakai / quantity) DESC')
+            ->orderByDesc('quantity_terpakai')
             ->take(6)
             ->get();
 

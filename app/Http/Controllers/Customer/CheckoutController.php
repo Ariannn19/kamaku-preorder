@@ -7,7 +7,7 @@ use App\Models\Event;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusLog;
-use App\Models\ProductVariant;
+use App\Models\ProductVariantDetail;
 use App\Models\UserAddress;
 use App\Services\MidtransService;
 use Illuminate\Http\RedirectResponse;
@@ -33,12 +33,12 @@ class CheckoutController extends Controller
             ->latest()
             ->get();
 
-        $variants = ProductVariant::with('product.event')
+        $details = ProductVariantDetail::with('variant.product.event')
             ->whereIn('id', array_keys($cartItems))
             ->get();
 
-        $eventIds = $variants
-            ->pluck('product.event_id')
+        $eventIds = $details
+            ->pluck('variant.product.event_id')
             ->filter()
             ->unique()
             ->values();
@@ -85,47 +85,48 @@ class CheckoutController extends Controller
                 ->findOrFail($validated['user_address_id']);
         }
 
-        // Urutkan ID varian untuk mencegah database deadlock saat transaksi bersamaan (FIFO)
+        // Urutkan ID detail untuk mencegah database deadlock saat transaksi bersamaan (FIFO)
         ksort($cart);
-        $variantIds = array_map('intval', array_keys($cart));
+        $detailIds = array_map('intval', array_keys($cart));
 
         try {
-            $order = DB::transaction(function () use ($cart, $variantIds, $user, $metode, $address, $validated): Order {
-                $lockedVariants = ProductVariant::with('product.event')
-                    ->whereIn('id', $variantIds)
+            $order = DB::transaction(function () use ($cart, $detailIds, $user, $metode, $address, $validated): Order {
+                $lockedDetails = ProductVariantDetail::with('variant.product.event')
+                    ->whereIn('id', $detailIds)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
-                $subtotal = 0.0;
+                $subtotal = 0;
                 $preparedItems = [];
                 $eventIds = collect();
 
-                foreach ($cart as $variantId => $item) {
-                    $variant = $lockedVariants->get((int) $variantId);
+                foreach ($cart as $detailId => $item) {
+                    $detail = $lockedDetails->get((int) $detailId);
+                    $variant = $detail?->variant;
                     $product = $variant?->product;
                     $qty = max(1, (int) ($item['qty'] ?? 1));
 
-                    if (! $variant || ! $product || $product->po_status !== 'open') {
+                    if (! $detail || ! $variant || ! $product || $product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
                         $nama = $item['nama_produk'] ?? 'Produk';
                         throw ValidationException::withMessages([
                             'cart' => "Periode pre-order untuk {$nama} sudah ditutup atau produk tidak lagi tersedia.",
                         ]);
                     }
 
-                    if ($product->maks_qty_per_order !== null && $product->maks_qty_per_order > 0 && $qty > $product->maks_qty_per_order) {
+                    if (! empty($product->maks_qty_per_order) && $qty > (int) $product->maks_qty_per_order) {
                         throw ValidationException::withMessages([
                             'cart' => "Jumlah {$product->nama_produk} melebihi batas maksimal {$product->maks_qty_per_order} pcs per pesanan.",
                         ]);
                     }
 
-                    if ($variant->kuota_po !== null) {
-                        $sisaKuota = max(0, $variant->kuota_po - $variant->kuota_terpakai);
-                        if ($qty > $sisaKuota) {
-                            $pesanStok = $sisaKuota > 0
-                                ? "Sisa kuota {$product->nama_produk} ({$variant->warna} / {$variant->ukuran}) tinggal {$sisaKuota} pcs."
-                                : "Kuota pre-order untuk {$product->nama_produk} ({$variant->warna} / {$variant->ukuran}) baru saja habis.";
+                    if ($detail->quantity !== null) {
+                        $sisaStok = max(0, (int) $detail->quantity - (int) $detail->quantity_terpakai);
+                        if ($qty > $sisaStok) {
+                            $pesanStok = $sisaStok > 0
+                                ? "Sisa stok {$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) tinggal {$sisaStok} pcs."
+                                : "Stok pre-order untuk {$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) baru saja habis.";
 
                             throw ValidationException::withMessages([
                                 'cart' => $pesanStok,
@@ -137,14 +138,19 @@ class CheckoutController extends Controller
                         $eventIds->push($product->event_id);
                     }
 
-                    $hargaSatuan = (float) $variant->harga_aktif;
+                    $hargaAsli = (int) $detail->harga_asli;
+                    $hargaSatuan = (int) ($detail->harga_promo ?? $detail->harga_asli);
+                    $beratGram = (int) $detail->berat_gram;
                     $subtotalItem = $hargaSatuan * $qty;
                     $subtotal += $subtotalItem;
 
                     $preparedItems[] = [
+                        'detail' => $detail,
                         'variant' => $variant,
                         'product' => $product,
+                        'harga_asli' => $hargaAsli,
                         'harga_satuan' => $hargaSatuan,
+                        'berat_gram' => $beratGram,
                         'qty' => $qty,
                         'subtotal_item' => $subtotalItem,
                     ];
@@ -181,24 +187,27 @@ class CheckoutController extends Controller
                 ]);
 
                 foreach ($preparedItems as $entry) {
-                    /** @var ProductVariant $lockedVariant */
-                    $lockedVariant = $entry['variant'];
+                    /** @var ProductVariantDetail $lockedDetail */
+                    $lockedDetail = $entry['detail'];
+                    $variant = $entry['variant'];
                     $product = $entry['product'];
 
                     OrderItem::create([
                         'order_id' => $order->id,
                         'product_id' => $product->id,
-                        'product_variant_id' => $lockedVariant->id,
+                        'product_variant_detail_id' => $lockedDetail->id,
                         'snapshot_nama_produk' => $product->nama_produk,
-                        'snapshot_warna' => $lockedVariant->warna ?? '-',
-                        'snapshot_ukuran' => $lockedVariant->ukuran ?? '-',
-                        'harga_satuan' => $entry['harga_satuan'],
+                        'snapshot_varian' => $variant->nama_varian,
+                        'snapshot_spesifikasi' => $lockedDetail->spesifikasi,
+                        'snapshot_harga_asli' => $entry['harga_asli'],
+                        'snapshot_harga_satuan' => $entry['harga_satuan'],
+                        'snapshot_berat_gram' => $entry['berat_gram'],
                         'qty' => $entry['qty'],
                         'subtotal_item' => $entry['subtotal_item'],
                     ]);
 
-                    // Kunci alokasi kuota PO secara FIFO saat checkout dibuat
-                    $lockedVariant->increment('kuota_terpakai', $entry['qty']);
+                    // Kunci alokasi stok PO secara FIFO (termasuk Tanpa Batas agar angka Dipesan akurat)
+                    $lockedDetail->increment('quantity_terpakai', $entry['qty']);
                 }
 
                 OrderStatusLog::create([
@@ -206,7 +215,7 @@ class CheckoutController extends Controller
                     'changed_by' => $user->id,
                     'status_lama' => null,
                     'status_baru' => 'menunggu_pembayaran',
-                    'keterangan' => 'Pesanan dibuat oleh pelanggan. Kuota varian dikunci sementara selama 1 jam menunggu pembayaran.',
+                    'keterangan' => 'Pesanan dibuat oleh pelanggan. Stok detail produk dikunci sementara selama 1 jam menunggu pembayaran.',
                 ]);
 
                 return $order;
