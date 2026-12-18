@@ -4,13 +4,13 @@ namespace App\Observers;
 
 use App\Models\Order;
 use App\Models\OrderStatusLog;
-use App\Models\ProductVariant;
+use App\Models\ProductVariantDetail;
 use Illuminate\Support\Facades\DB;
 
 class OrderObserver
 {
     /**
-     * Catat perubahan status pesanan dan kembalikan kuota bila dibatalkan otomatis (mis. Midtrans expire).
+     * Catat perubahan status pesanan dan kembalikan stok terpakai bila dibatalkan otomatis (mis. Midtrans expire).
      */
     public function updated(Order $order): void
     {
@@ -34,7 +34,7 @@ class OrderObserver
 
         DB::transaction(function () use ($order, $statusLama, $statusBaru): void {
             if ($statusBaru === 'dibatalkan' && $statusLama !== 'dibatalkan') {
-                $this->releaseOrderQuota($order);
+                $this->releaseOrderStock($order);
             }
 
             OrderStatusLog::create([
@@ -47,33 +47,33 @@ class OrderObserver
         });
     }
 
-    private function releaseOrderQuota(Order $order): void
+    private function releaseOrderStock(Order $order): void
     {
         $order->loadMissing('items');
 
-        $variantIds = $order->items
-            ->pluck('product_variant_id')
+        $detailIds = $order->items
+            ->pluck('product_variant_detail_id')
             ->filter()
             ->unique()
             ->sort()
             ->values()
             ->all();
 
-        if (empty($variantIds)) {
+        if (empty($detailIds)) {
             return;
         }
 
-        $lockedVariants = ProductVariant::whereIn('id', $variantIds)
+        $lockedDetails = ProductVariantDetail::whereIn('id', $detailIds)
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
         foreach ($order->items as $item) {
-            $variant = $lockedVariants->get($item->product_variant_id);
-            if ($variant) {
-                $variant->update([
-                    'kuota_terpakai' => max(0, $variant->kuota_terpakai - (int) $item->qty),
+            $detail = $lockedDetails->get($item->product_variant_detail_id);
+            if ($detail) {
+                $detail->update([
+                    'quantity_terpakai' => max(0, $detail->quantity_terpakai - (int) $item->qty),
                 ]);
             }
         }
@@ -88,7 +88,7 @@ class OrderObserver
                 ? "Pesanan dikirim via {$order->kurir} dengan nomor resi {$order->nomor_resi}."
                 : 'Pesanan telah diserahkan ke jasa pengiriman.',
             'selesai' => 'Pesanan telah diterima pelanggan dan dinyatakan selesai.',
-            'dibatalkan' => 'Pesanan dibatalkan (pembayaran kedaluwarsa/dibatalkan) dan kuota varian dikembalikan.',
+            'dibatalkan' => 'Pesanan dibatalkan (pembayaran kedaluwarsa/dibatalkan) dan stok detail dikembalikan.',
             default => "Status pesanan diperbarui menjadi {$statusBaru}.",
         };
     }

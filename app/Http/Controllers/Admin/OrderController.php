@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\OrderStatusLog;
-use App\Models\ProductVariant;
+use App\Models\ProductVariantDetail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +63,7 @@ class OrderController extends Controller
             'user',
             'event',
             'items.product',
-            'items.productVariant',
+            'items.productVariantDetail.variant',
             'statusLogs.changedBy',
         ]);
 
@@ -113,7 +113,7 @@ class OrderController extends Controller
             $statusChanged = $oldStatus !== $newStatus;
 
             if ($statusChanged && $newStatus === 'dibatalkan' && $oldStatus !== 'dibatalkan') {
-                $this->releaseOrderQuota($lockedOrder);
+                $this->releaseOrderStock($lockedOrder);
             }
 
             $updateData = [
@@ -178,31 +178,31 @@ class OrderController extends Controller
         };
     }
 
-    private function releaseOrderQuota(Order $order): void
+    private function releaseOrderStock(Order $order): void
     {
-        $variantIds = $order->items
-            ->pluck('product_variant_id')
+        $detailIds = $order->items
+            ->pluck('product_variant_detail_id')
             ->filter()
             ->unique()
             ->sort()
             ->values()
             ->all();
 
-        if (empty($variantIds)) {
+        if (empty($detailIds)) {
             return;
         }
 
-        $lockedVariants = ProductVariant::whereIn('id', $variantIds)
+        $lockedDetails = ProductVariantDetail::whereIn('id', $detailIds)
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
         foreach ($order->items as $item) {
-            $variant = $lockedVariants->get($item->product_variant_id);
-            if ($variant) {
-                $variant->update([
-                    'kuota_terpakai' => max(0, $variant->kuota_terpakai - (int) $item->qty),
+            $detail = $lockedDetails->get($item->product_variant_detail_id);
+            if ($detail) {
+                $detail->update([
+                    'quantity_terpakai' => max(0, $detail->quantity_terpakai - (int) $item->qty),
                 ]);
             }
         }
@@ -221,7 +221,7 @@ class OrderController extends Controller
                 ? "Pesanan dikirim via {$kurir} dengan nomor resi {$resi}."
                 : "Pesanan dikirim via {$kurir}.",
             'selesai' => 'Pesanan telah diterima pelanggan dan diselesaikan oleh admin.',
-            'dibatalkan' => 'Pesanan dibatalkan oleh admin dan kuota varian dikembalikan.',
+            'dibatalkan' => 'Pesanan dibatalkan oleh admin dan stok detail dikembalikan.',
             default => "Status pesanan diubah menjadi {$newStatus}.",
         };
 
