@@ -13,11 +13,13 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
-        'product_variant_id',
+        'product_variant_detail_id',
         'snapshot_nama_produk',
-        'snapshot_warna',
-        'snapshot_ukuran',
-        'harga_satuan',
+        'snapshot_varian',
+        'snapshot_spesifikasi',
+        'snapshot_harga_asli',
+        'snapshot_harga_satuan',
+        'snapshot_berat_gram',
         'qty',
         'subtotal_item',
     ];
@@ -25,9 +27,11 @@ class OrderItem extends Model
     protected function casts(): array
     {
         return [
-            'harga_satuan' => 'decimal:2',
+            'snapshot_harga_asli' => 'integer',
+            'snapshot_harga_satuan' => 'integer',
+            'snapshot_berat_gram' => 'integer',
             'qty' => 'integer',
-            'subtotal_item' => 'decimal:2',
+            'subtotal_item' => 'integer',
         ];
     }
 
@@ -41,8 +45,8 @@ class OrderItem extends Model
         return $this->belongsTo(Product::class);
     }
 
-    public function productVariant(): BelongsTo
+    public function variantDetail(): BelongsTo
     {
-        return $this->belongsTo(ProductVariant::class);
+        return $this->belongsTo(ProductVariantDetail::class, 'product_variant_detail_id');
     }
 }
