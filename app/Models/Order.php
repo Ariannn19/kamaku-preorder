@@ -20,14 +20,21 @@ class Order extends Model
         'snapshot_no_telepon',
         'snapshot_alamat_lengkap',
         'snapshot_kode_pos',
+        'total_berat_gram',
         'kurir',
+        'layanan_kurir',
+        'estimasi_pengiriman',
         'nomor_resi',
         'subtotal',
         'ongkos_kirim',
+        'biaya_admin_midtrans',
         'total_bayar',
         'payment_status',
         'snap_token',
+        'midtrans_transaction_id',
+        'metode_pembayaran',
         'payment_expired_at',
+        'paid_at',
         'order_status',
         'estimasi_selesai',
         'catatan_admin',
@@ -36,10 +43,13 @@ class Order extends Model
     protected function casts(): array
     {
         return [
-            'subtotal' => 'decimal:2',
-            'ongkos_kirim' => 'decimal:2',
-            'total_bayar' => 'decimal:2',
+            'total_berat_gram' => 'integer',
+            'subtotal' => 'integer',
+            'ongkos_kirim' => 'integer',
+            'biaya_admin_midtrans' => 'integer',
+            'total_bayar' => 'integer',
             'payment_expired_at' => 'datetime',
+            'paid_at' => 'datetime',
             'estimasi_selesai' => 'date',
         ];
     }

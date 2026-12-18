@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
@@ -24,8 +27,7 @@ class Product extends Model
         'size_chart',
         'tanggal_buka_po',
         'tanggal_tutup_po',
-        'maks_qty_per_order',
-        'is_po_closed_manual',
+        'is_po_open',
         'status_katalog',
     ];
 
@@ -34,8 +36,7 @@ class Product extends Model
         return [
             'tanggal_buka_po' => 'datetime',
             'tanggal_tutup_po' => 'datetime',
-            'maks_qty_per_order' => 'integer',
-            'is_po_closed_manual' => 'boolean',
+            'is_po_open' => 'boolean',
         ];
     }
 
@@ -54,48 +55,78 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class);
     }
 
+    public function variantDetails(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProductVariantDetail::class, ProductVariant::class);
+    }
+
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
     }
 
+    public function scopeGeneral(Builder $query): Builder
+    {
+        return $query->whereNull('event_id');
+    }
+
+    public function scopeForEvent(Builder $query): Builder
+    {
+        return $query->whereNotNull('event_id');
+    }
+
+    public function getIsGeneralAttribute(): bool
+    {
+        return $this->event_id === null;
+    }
+
+    public function getTanggalBukaEfektifAttribute(): ?Carbon
+    {
+        return $this->tanggal_buka_po ?? $this->event?->tanggal_mulai;
+    }
+
+    public function getTanggalTutupEfektifAttribute(): ?Carbon
+    {
+        return $this->tanggal_tutup_po ?? $this->event?->tanggal_berakhir;
+    }
+
+    public function getIsOtsAvailableAttribute(): bool
+    {
+        return $this->event_id !== null
+            && (bool) $this->event?->is_ots_available
+            && $this->po_status === 'open';
+    }
+
     public function getPoStatusAttribute(): string
     {
+        if ($this->status_katalog === 'diarsipkan' || ! $this->is_po_open) {
+            return 'closed';
+        }
 
-        if ($this->is_po_closed_manual || $this->status_katalog === 'diarsipkan') {
+        if ($this->event_id !== null && (! $this->event || ! $this->event->is_po_open)) {
             return 'closed';
         }
 
         $now = now();
+        $tanggalBuka = $this->tanggal_buka_efektif;
+        $tanggalTutup = $this->tanggal_tutup_efektif;
 
-        if ($this->tanggal_tutup_po !== null && $now->greaterThan($this->tanggal_tutup_po)) {
+        if ($tanggalTutup !== null && $now->greaterThan($tanggalTutup)) {
             return 'closed';
         }
 
-        if ($this->event_id !== null) {
-            $event = $this->event;
-
-            if ($event === null || $now->greaterThan($event->tanggal_berakhir->copy()->endOfDay())) {
-                return 'closed';
-            }
-        }
-
-        if ($this->tanggal_buka_po !== null && $now->lessThan($this->tanggal_buka_po)) {
+        if ($tanggalBuka !== null && $now->lessThan($tanggalBuka)) {
             return 'coming_soon';
         }
 
-        if ($this->tanggal_buka_po !== null && $now->lessThan($this->tanggal_buka_po)) {
-            return 'coming_soon';
-        }
+        $details = $this->relationLoaded('variantDetails')
+            ? $this->variantDetails
+            : ($this->relationLoaded('variants')
+                ? $this->variants->flatMap(fn (ProductVariant $variant) => $variant->details)
+                : $this->variantDetails()->get());
 
-        if ($this->variants->isNotEmpty()) {
-            $hasAvailableVariant = $this->variants->contains(
-                fn ($variant) => $variant->kuota_po === null || $variant->kuota_terpakai < $variant->kuota_po
-            );
-
-            if (! $hasAvailableVariant) {
-                return 'closed';
-            }
+        if ($details->isNotEmpty() && ! $details->contains(fn (ProductVariantDetail $detail) => $detail->is_available)) {
+            return 'closed';
         }
 
         return 'open';

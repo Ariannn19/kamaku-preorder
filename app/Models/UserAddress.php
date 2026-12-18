@@ -15,6 +15,7 @@ class UserAddress extends Model
         'label_alamat',
         'nama_penerima',
         'no_telepon',
+        'rajaongkir_destination_id',
         'provinsi',
         'kota_kabupaten',
         'kecamatan',
@@ -27,6 +28,7 @@ class UserAddress extends Model
     protected function casts(): array
     {
         return [
+            'rajaongkir_destination_id' => 'integer',
             'is_default' => 'boolean',
         ];
     }
