@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
+use App\Models\ProductVariantDetail;
 use Illuminate\Http\Request;
 
 class PublicController extends Controller
 {
     public function home()
     {
-        $featuredProducts = Product::with('variants')
+        $featuredProducts = Product::with(['event', 'categories', 'variants.details'])
             ->where('status_katalog', 'aktif')
             ->latest()
             ->take(8)
@@ -22,13 +23,30 @@ class PublicController extends Controller
 
     public function index(Request $request)
     {
-        $query = Product::with(['variants', 'categories'])
+        $query = Product::with(['event', 'categories', 'variants.details'])
             ->where('status_katalog', 'aktif');
 
         $selectedEvent = null;
-        if ($request->filled('event')) {
-            $selectedEvent = Event::find($request->event);
-            $query->where('event_id', $request->event);
+        $tipeAktif = '';
+
+        $eventParam = $request->input('event');
+        $tipeParam = $request->input('tipe');
+
+        if ($eventParam === 'general') {
+            $tipeAktif = 'general';
+            $query->whereNull('event_id');
+        } elseif ($request->filled('event') && ctype_digit((string) $eventParam)) {
+            $selectedEvent = Event::find((int) $eventParam);
+            $tipeAktif = 'event';
+            $query->where('event_id', (int) $eventParam);
+        } elseif ($request->filled('event')) {
+            $query->whereRaw('1 = 0');
+        } elseif ($tipeParam === 'event') {
+            $tipeAktif = 'event';
+            $query->whereNotNull('event_id');
+        } elseif ($tipeParam === 'general') {
+            $tipeAktif = 'general';
+            $query->whereNull('event_id');
         }
 
         if ($request->filled('kategori')) {
@@ -37,10 +55,26 @@ class PublicController extends Controller
             });
         }
 
+        $activePriceExpr = 'CASE WHEN product_variant_details.harga_promo IS NOT NULL AND product_variant_details.harga_promo < product_variant_details.harga_asli THEN product_variant_details.harga_promo ELSE product_variant_details.harga_asli END';
+
         if ($request->urutkan === 'harga_terendah') {
-            $query->withMin('variants', 'harga_normal')->orderBy('variants_min_harga_normal', 'asc');
+            $minPriceSub = ProductVariantDetail::selectRaw("MIN({$activePriceExpr})")
+                ->join('product_variants', 'product_variants.id', '=', 'product_variant_details.product_variant_id')
+                ->whereColumn('product_variants.product_id', 'products.id');
+
+            $query->select('products.*')
+                ->addSelect(['min_harga_aktif' => $minPriceSub])
+                ->orderByRaw('min_harga_aktif IS NULL ASC')
+                ->orderBy('min_harga_aktif', 'asc');
         } elseif ($request->urutkan === 'harga_tertinggi') {
-            $query->withMax('variants', 'harga_normal')->orderBy('variants_max_harga_normal', 'desc');
+            $maxPriceSub = ProductVariantDetail::selectRaw("MAX({$activePriceExpr})")
+                ->join('product_variants', 'product_variants.id', '=', 'product_variant_details.product_variant_id')
+                ->whereColumn('product_variants.product_id', 'products.id');
+
+            $query->select('products.*')
+                ->addSelect(['max_harga_aktif' => $maxPriceSub])
+                ->orderByRaw('max_harga_aktif IS NULL ASC')
+                ->orderBy('max_harga_aktif', 'desc');
         } else {
             $query->latest();
         }
@@ -53,7 +87,8 @@ class PublicController extends Controller
             'products',
             'categories',
             'events',
-            'selectedEvent'
+            'selectedEvent',
+            'tipeAktif'
         ));
     }
 
@@ -61,7 +96,7 @@ class PublicController extends Controller
     {
         abort_if($product->status_katalog === 'diarsipkan', 404);
 
-        $product->load(['event', 'categories', 'variants']);
+        $product->load(['event', 'categories', 'variants.details']);
 
         return view('public.products.show', compact('product'));
     }
