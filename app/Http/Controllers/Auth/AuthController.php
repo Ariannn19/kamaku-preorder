@@ -60,7 +60,7 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('home');
+        return $this->redirectCustomer(false);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -78,7 +78,31 @@ class AuthController extends Controller
         return match ($user->role) {
             'admin' => redirect()->route('admin.dashboard'),
             'owner' => redirect()->route('owner.dashboard'),
-            default => redirect()->route('home'),
+            default => $this->redirectCustomer(),
         };
+    }
+    
+    private function redirectCustomer(bool $respectIntended = true): RedirectResponse
+    {
+        if ($respectIntended) {
+            $intended = session()->pull('url.intended');
+            if (is_string($intended)) {
+                $intendedHost = parse_url($intended, PHP_URL_HOST);
+                $intendedPath = (string) (parse_url($intended, PHP_URL_PATH) ?? '');
+
+                if (
+                    ($intendedHost === null || $intendedHost === request()->getHost()) &&
+                    str_starts_with($intendedPath, '/customer/')
+                ) {
+                    return redirect()->to($intended);
+                }
+            }
+        }
+
+        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+
+        return $frontendUrl !== ''
+            ? redirect()->away($frontendUrl)
+            : redirect()->route('home');
     }
 }

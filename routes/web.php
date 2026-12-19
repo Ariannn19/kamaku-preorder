@@ -18,6 +18,8 @@ use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\Owner\DashboardController as OwnerDashboardController;
 use App\Http\Controllers\Owner\ReportController as OwnerReportController;
 use App\Http\Controllers\PublicController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // Webhook callback dari server Midtrans (tanpa auth)
@@ -25,8 +27,25 @@ Route::post('/midtrans/notification', [MidtransController::class, 'notification'
     ->name('midtrans.notification');
 
 // === BLOK RUTE PUBLIK ===
-Route::get('/', [PublicController::class, 'home'])->name('home');
-Route::get('/products', [PublicController::class, 'index'])->name('products.index');
+Route::get('/', function () {
+    $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+
+    return $frontendUrl !== ''
+        ? redirect()->away($frontendUrl)
+        : app()->call([app(PublicController::class), 'home']);
+})->name('home');
+
+Route::get('/products', function (Request $request) {
+    $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+
+    if ($frontendUrl !== '') {
+        $query = $request->getQueryString();
+        return redirect()->away($frontendUrl . '/products' . ($query ? '?' . $query : ''));
+    }
+
+    return app()->call([app(PublicController::class), 'index']);
+})->name('products.index');
+
 Route::get('/products/{product}', [PublicController::class, 'show'])->name('products.show');
 
 // Auth untuk pengguna yang belum login
@@ -41,6 +60,41 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+// Endpoint JSON ringan untuk sinkronisasi status login ke header Next.js
+Route::prefix('auth')->name('auth.')->group(function (): void {
+    Route::get('/session', function (Request $request) {
+        $user = $request->user();
+        $role = null;
+
+        if ($user) {
+            $rawRole = $user->role ?? 'customer';
+            $role = $rawRole instanceof \BackedEnum ? $rawRole->value : (string) $rawRole;
+        }
+
+        return response()->json([
+            'authenticated' => $user !== null,
+            'user' => $user ? [
+                'id' => $user->id,
+                'name' => $user->name ?? $user->email ?? 'Akun',
+                'email' => $user->email ?? null,
+                'role' => $role,
+            ] : null,
+            'csrf_token' => csrf_token(),
+        ])->header('Cache-Control', 'no-store, private');
+    })->name('session');
+
+    Route::post('/logout', function (Request $request) {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json([
+            'ok' => true,
+            'csrf_token' => csrf_token(),
+        ]);
+    })->name('logout');
+});
 
 // Area Customer (keranjang, alamat, checkout, riwayat pesanan)
 Route::middleware(['auth', 'role:customer'])
