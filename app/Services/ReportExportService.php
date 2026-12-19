@@ -7,9 +7,6 @@ use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -116,7 +113,7 @@ class ReportExportService
         }
 
         $lastDataRow = $row - 1;
-        $this->styleDataRows($sheet, count($headers), $lastDataRow, [12, 13, 14, 15]);
+        $this->formatNumericColumns($sheet, $lastDataRow, [12, 13, 14, 15]);
         $sheet->setAutoFilter('A5:'.Coordinate::stringFromColumnIndex(count($headers)).$lastDataRow);
 
         $this->setString($sheet, 11, $row, 'TOTAL');
@@ -125,7 +122,7 @@ class ReportExportService
             $sheet->setCellValueExplicit("{$colLetter}{$row}", "=SUM({$colLetter}6:{$colLetter}{$lastDataRow})", DataType::TYPE_FORMULA);
             $sheet->getStyle("{$colLetter}{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
-        $this->styleTotalRow($sheet, count($headers), $row, 11);
+        $sheet->getStyle("A{$row}:".Coordinate::stringFromColumnIndex(count($headers)).$row)->getFont()->setBold(true);
     }
 
     private function buildProductionSheet(Worksheet $sheet, Request $request, User $user, string $filterText): void
@@ -167,7 +164,7 @@ class ReportExportService
         }
 
         $lastDataRow = $row - 1;
-        $this->styleDataRows($sheet, count($headers), $lastDataRow, [5, 6, 7, 8]);
+        $this->formatNumericColumns($sheet, $lastDataRow, [5, 6, 7, 8]);
         $sheet->setAutoFilter('A5:'.Coordinate::stringFromColumnIndex(count($headers)).$lastDataRow);
 
         $this->setString($sheet, 5, $row, 'TOTAL');
@@ -176,7 +173,7 @@ class ReportExportService
             $sheet->setCellValueExplicit("{$colLetter}{$row}", "=SUM({$colLetter}6:{$colLetter}{$lastDataRow})", DataType::TYPE_FORMULA);
             $sheet->getStyle("{$colLetter}{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
-        $this->styleTotalRow($sheet, count($headers), $row, 5);
+        $sheet->getStyle("A{$row}:".Coordinate::stringFromColumnIndex(count($headers)).$row)->getFont()->setBold(true);
     }
 
     private function buildFulfillmentSheet(Worksheet $sheet, Request $request, User $user, string $filterText): void
@@ -245,7 +242,7 @@ class ReportExportService
         }
 
         $lastDataRow = $row - 1;
-        $this->styleDataRows($sheet, count($headers), $lastDataRow, [10]);
+        $this->formatNumericColumns($sheet, $lastDataRow, [10]);
         $sheet->getStyle("H6:H{$lastDataRow}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("P6:P{$lastDataRow}")->getAlignment()->setWrapText(true);
         $sheet->setAutoFilter('A5:'.Coordinate::stringFromColumnIndex(count($headers)).$lastDataRow);
@@ -256,7 +253,7 @@ class ReportExportService
         $this->setString($sheet, 9, $row, 'TOTAL');
         $sheet->setCellValueExplicit("J{$row}", "=SUM(J6:J{$lastDataRow})", DataType::TYPE_FORMULA);
         $sheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode('#,##0');
-        $this->styleTotalRow($sheet, count($headers), $row, 9);
+        $sheet->getStyle("A{$row}:".Coordinate::stringFromColumnIndex(count($headers)).$row)->getFont()->setBold(true);
     }
 
     private function writeMetaAndHeader(
@@ -277,9 +274,7 @@ class ReportExportService
         $this->setString($sheet, 2, 2, 'Diunduh pada: '.now()->format('d/m/Y H:i').' WIB | Oleh: '.$user->name.' ('.ucfirst($user->role).')');
         $this->setString($sheet, 3, 3, 'Filter aktif: '.$filterText);
 
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->getColor()->setARGB('FF1B365D');
-        $sheet->getStyle('A2:A3')->getFont()->setSize(10)->getColor()->setARGB('FF475569');
-        $sheet->getRowDimension(1)->setRowHeight(24);
+        $sheet->getStyle('A1')->getFont()->setBold(true);
 
         foreach ($headers as $index => $label) {
             $col = $index + 1;
@@ -288,12 +283,7 @@ class ReportExportService
             $sheet->getColumnDimension($colLetter)->setWidth($widths[$index] ?? 16);
         }
 
-        $headerStyle = $sheet->getStyle("A5:{$lastCol}5");
-        $headerStyle->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
-        $headerStyle->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF1B365D');
-        $headerStyle->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
-        $headerStyle->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setARGB('FF1B365D');
-        $sheet->getRowDimension(5)->setRowHeight(28);
+        $sheet->getStyle("A5:{$lastCol}5")->getFont()->setBold(true);
         $sheet->freezePane('A6');
     }
 
@@ -302,50 +292,14 @@ class ReportExportService
         $lastCol = Coordinate::stringFromColumnIndex($colCount);
         $sheet->mergeCells("A6:{$lastCol}6");
         $this->setString($sheet, 1, 6, 'Tidak ada data yang sesuai filter.');
-        $sheet->getStyle("A6:{$lastCol}6")->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_CENTER)
-            ->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("A6:{$lastCol}6")->getBorders()->getAllBorders()
-            ->setBorderStyle(Border::BORDER_THIN)
-            ->getColor()->setARGB('FFCBD5E1');
-        $sheet->getRowDimension(6)->setRowHeight(24);
     }
 
-    private function styleDataRows(Worksheet $sheet, int $colCount, int $lastRow, array $numericCols): void
+    private function formatNumericColumns(Worksheet $sheet, int $lastRow, array $numericCols): void
     {
-        $lastCol = Coordinate::stringFromColumnIndex($colCount);
-        $dataRange = "A6:{$lastCol}{$lastRow}";
-
-        $sheet->getStyle($dataRange)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle($dataRange)->getBorders()->getAllBorders()
-            ->setBorderStyle(Border::BORDER_THIN)
-            ->getColor()->setARGB('FFCBD5E1');
-        $sheet->getStyle("A6:A{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-
         foreach ($numericCols as $col) {
             $colLetter = Coordinate::stringFromColumnIndex($col);
             $sheet->getStyle("{$colLetter}6:{$colLetter}{$lastRow}")->getNumberFormat()->setFormatCode('#,##0');
-            $sheet->getStyle("{$colLetter}6:{$colLetter}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         }
-    }
-
-    private function styleTotalRow(Worksheet $sheet, int $colCount, int $row, int $labelCol): void
-    {
-        $lastCol = Coordinate::stringFromColumnIndex($colCount);
-        $range = "A{$row}:{$lastCol}{$row}";
-
-        $sheet->getStyle($range)->getFont()->setBold(true);
-        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFEBF0F7');
-        $sheet->getStyle($range)->getBorders()->getTop()
-            ->setBorderStyle(Border::BORDER_MEDIUM)
-            ->getColor()->setARGB('FF1B365D');
-        $sheet->getStyle($range)->getBorders()->getBottom()
-            ->setBorderStyle(Border::BORDER_THIN)
-            ->getColor()->setARGB('FF1B365D');
-        $sheet->getStyle($range)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle(Coordinate::stringFromColumnIndex($labelCol).$row)
-            ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-        $sheet->getRowDimension($row)->setRowHeight(22);
     }
 
     private function setString(Worksheet $sheet, int $col, int $row, mixed $value): void
