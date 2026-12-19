@@ -12,8 +12,8 @@ class VariantApiController extends Controller
 {
     public function show(Product $product, ProductVariant $variant): JsonResponse
     {
-        if ($variant->product_id !== $product->id) {
-            return response()->json(['message' => 'Varian tidak ditemukan pada produk ini.'], 404);
+        if ($product->status_katalog === 'diarsipkan' || $variant->product_id !== $product->id || ! $variant->is_active) {
+            return response()->json(['message' => 'Varian tidak ditemukan atau sudah tidak aktif pada produk ini.'], 404);
         }
 
         $isPoOpen = $product->po_status === 'open';
@@ -21,7 +21,7 @@ class VariantApiController extends Controller
             ? (int) $product->maks_qty_per_order
             : null;
 
-        $details = ProductVariantDetail::where('product_variant_id', $variant->id)
+        $details = $variant->activeDetails()
             ->orderBy('id')
             ->get()
             ->map(function (ProductVariantDetail $detail) use ($isPoOpen, $maksPerOrder): array {

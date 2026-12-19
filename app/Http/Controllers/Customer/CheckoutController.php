@@ -36,6 +36,29 @@ class CheckoutController extends Controller
             ->whereIn('id', array_keys($cartItems))
             ->get();
 
+        if ($details->count() < count($cartItems)) {
+            return redirect()->route('customer.cart.index')
+                ->with('error', 'Sebagian item di keranjang sudah tidak tersedia. Silakan periksa kembali keranjang kamu sebelum checkout.');
+        }
+
+        $inactiveItem = $details->first(
+            fn (ProductVariantDetail $detail): bool => ! $detail->is_active
+                || ! $detail->variant
+                || ! $detail->variant->is_active
+                || ! $detail->variant->product
+        );
+
+        if ($inactiveItem) {
+            $nama = $inactiveItem->variant?->product?->nama_produk ?? 'Produk';
+            $varian = $inactiveItem->variant?->nama_varian;
+            $labelItem = $varian
+                ? "{$nama} ({$varian} / {$inactiveItem->spesifikasi})"
+                : "{$nama} ({$inactiveItem->spesifikasi})";
+
+            return redirect()->route('customer.cart.index')
+                ->with('error', "Varian atau spesifikasi {$labelItem} sudah dinonaktifkan. Silakan hapus item tersebut dari keranjang sebelum checkout.");
+        }
+
         $eventIds = $details
             ->pluck('variant.product.event_id')
             ->filter()
@@ -216,8 +239,21 @@ class CheckoutController extends Controller
                     $product = $variant?->product;
                     $qty = max(1, (int) ($item['qty'] ?? 1));
 
-                    if (! $detail || ! $variant || ! $product || $product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
+                    if (! $detail || ! $variant || ! $product) {
                         $nama = $item['nama_produk'] ?? 'Produk';
+                        throw ValidationException::withMessages([
+                            'cart' => "Produk {$nama} tidak lagi tersedia di katalog.",
+                        ]);
+                    }
+
+                    if (! $variant->is_active || ! $detail->is_active) {
+                        throw ValidationException::withMessages([
+                            'cart' => "Varian atau spesifikasi {$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) sudah tidak aktif. Silakan hapus item tersebut dari keranjang.",
+                        ]);
+                    }
+
+                    if ($product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
+                        $nama = $product->nama_produk;
                         throw ValidationException::withMessages([
                             'cart' => "Periode pre-order untuk {$nama} sudah ditutup atau produk tidak lagi tersedia.",
                         ]);

@@ -16,7 +16,8 @@
     ][$status] ?? 'border border-garis bg-shibori-muda text-badan';
 
     $detailMeta = $product->variants
-        ->flatMap(fn ($variant) => $variant->details)
+        ->where('is_active', true)
+        ->flatMap(fn ($variant) => $variant->details->where('is_active', true))
         ->map(function ($detail): array {
             $asli = (int) $detail->harga_asli;
             $promo = $detail->harga_promo !== null ? (int) $detail->harga_promo : null;

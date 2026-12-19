@@ -13,14 +13,18 @@
         ? (int) $product->maks_qty_per_order
         : null;
 
-    $isDetailAvailable = fn ($detail): bool => $detail->quantity === null
-        || ((int) $detail->quantity - (int) $detail->quantity_terpakai) > 0;
+    $isDetailAvailable = fn ($detail): bool => (bool) $detail->is_active
+        && ($detail->quantity === null || ((int) $detail->quantity - (int) $detail->quantity_terpakai) > 0);
 
-    $firstVariant = $product->variants->first(
-        fn ($variant) => $variant->details->contains($isDetailAvailable)
-    ) ?? $product->variants->first();
+    $activeVariants = $product->variants->where('is_active', true)->values();
 
-    $firstDetails = $firstVariant ? $firstVariant->details->sortBy('id')->values() : collect();
+    $firstVariant = $activeVariants->first(
+        fn ($variant) => $variant->details->where('is_active', true)->contains($isDetailAvailable)
+    ) ?? $activeVariants->first();
+
+    $firstDetails = $firstVariant
+        ? $firstVariant->details->where('is_active', true)->sortBy('id')->values()
+        : collect();
     $firstDetail = $firstDetails->first($isDetailAvailable) ?? $firstDetails->first();
 
     $firstHargaAsli = $firstDetail ? (int) $firstDetail->harga_asli : 0;
@@ -187,7 +191,7 @@
             </div>
 
             {{-- Form Pilih Variant (Warna) -> Detail (Ukuran/Spesifikasi) & Tambah ke Keranjang --}}
-            @if ($product->variants->isNotEmpty())
+            @if ($activeVariants->isNotEmpty())
                 <form id="add-to-cart-form"
                       action="{{ $cartStoreUrl }}"
                       method="POST"
@@ -203,10 +207,10 @@
                     <div>
                         <p id="variant-label" class="mb-2 text-sm font-semibold text-tinta">1. Pilih Varian</p>
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3" id="variant-options" role="group" aria-labelledby="variant-label">
-                            @foreach ($product->variants as $variant)
+                            @foreach ($activeVariants as $variant)
                                 @php
                                     $isSelectedVariant = $firstVariant && $variant->id === $firstVariant->id;
-                                    $variantHasStock = $variant->details->contains($isDetailAvailable);
+                                    $variantHasStock = $variant->details->where('is_active', true)->contains($isDetailAvailable);
                                     $variantFotoUrl = $resolveFoto($variant->foto_varian);
                                 @endphp
                                 <button type="button"
@@ -303,6 +307,10 @@
                         @endauth
                     </div>
                 </form>
+            @else
+                <div class="mt-6 border border-garis bg-shibori-muda px-4 py-3 text-sm text-badan">
+                    Saat ini tidak ada varian aktif yang tersedia untuk produk ini.
+                </div>
             @endif
 
             {{-- Narasi & Isi Paket --}}

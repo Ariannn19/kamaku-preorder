@@ -29,29 +29,22 @@ class PublicController extends Controller
         $selectedEvent = null;
         $tipeAktif = '';
 
-        $eventParam = $request->input('event');
-        $tipeParam = $request->input('tipe');
+        $eventParam =$request->input('event');
+        $tipeParam =$request->input('tipe');
 
         if ($eventParam === 'general') {
-            $tipeAktif = 'general';
-            $query->whereNull('event_id');
-        } elseif ($request->filled('event') && ctype_digit((string) $eventParam)) {
-            $selectedEvent = Event::find((int) $eventParam);
-            $tipeAktif = 'event';
-            $query->where('event_id', (int) $eventParam);
+            $tipeAktif = 'general';$query->whereNull('event_id');
+        } elseif ($request->filled('event') && ctype_digit((string) $eventParam)) {$selectedEvent = Event::find((int) $eventParam);$tipeAktif = 'event';
+            $query->where('event_id', (int)$eventParam);
         } elseif ($request->filled('event')) {
-            $query->whereRaw('1 = 0');
-        } elseif ($tipeParam === 'event') {
-            $tipeAktif = 'event';
-            $query->whereNotNull('event_id');
+            $query->whereRaw('1 = 0'); } elseif ($tipeParam === 'event') {
+            $tipeAktif = 'event';$query->whereNotNull('event_id');
         } elseif ($tipeParam === 'general') {
-            $tipeAktif = 'general';
-            $query->whereNull('event_id');
+            $tipeAktif = 'general';$query->whereNull('event_id');
         }
 
-        if ($request->filled('kategori')) {
-            $query->whereHas('categories', function ($q) use ($request) {
-                $q->where('slug', $request->kategori);
+        if ($request->filled('kategori')) {$query->whereHas('categories', function ($q) use ($request) {
+                $q->where('slug',$request->kategori);
             });
         }
 
@@ -60,7 +53,9 @@ class PublicController extends Controller
         if ($request->urutkan === 'harga_terendah') {
             $minPriceSub = ProductVariantDetail::selectRaw("MIN({$activePriceExpr})")
                 ->join('product_variants', 'product_variants.id', '=', 'product_variant_details.product_variant_id')
-                ->whereColumn('product_variants.product_id', 'products.id');
+                ->whereColumn('product_variants.product_id', 'products.id')
+                ->where('product_variants.is_active', true)
+                ->where('product_variant_details.is_active', true);
 
             $query->select('products.*')
                 ->addSelect(['min_harga_aktif' => $minPriceSub])
@@ -69,7 +64,9 @@ class PublicController extends Controller
         } elseif ($request->urutkan === 'harga_tertinggi') {
             $maxPriceSub = ProductVariantDetail::selectRaw("MAX({$activePriceExpr})")
                 ->join('product_variants', 'product_variants.id', '=', 'product_variant_details.product_variant_id')
-                ->whereColumn('product_variants.product_id', 'products.id');
+                ->whereColumn('product_variants.product_id', 'products.id')
+                ->where('product_variants.is_active', true)
+                ->where('product_variant_details.is_active', true);
 
             $query->select('products.*')
                 ->addSelect(['max_harga_aktif' => $maxPriceSub])
@@ -79,9 +76,8 @@ class PublicController extends Controller
             $query->latest();
         }
 
-        $products = $query->paginate(8)->withQueryString();
-        $categories = Category::all();
-        $events = Event::all();
+        $products =$query->paginate(8)->withQueryString();
+        $categories = Category::all();$events = Event::all();
 
         return view('public.products.index', compact(
             'products',
