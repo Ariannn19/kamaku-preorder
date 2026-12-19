@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CampaignCarousel } from "@/components/home/campaign-carousel";
 import {
   BrandStatement,
   CategoryStrip,
@@ -12,6 +13,12 @@ import { getHomeData } from "@/lib/home";
 function HomeSkeleton() {
   return (
     <div aria-busy="true" aria-label="Memuat halaman utama">
+      <div className="bg-shibori-tua py-6 sm:py-8">
+        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+          <Skeleton className="h-[340px] w-full rounded-none bg-white/10" />
+        </div>
+      </div>
+
       <div className="bg-white">
         <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
           <div className="lg:col-span-7">
@@ -51,18 +58,19 @@ function HomeSkeleton() {
 
 async function HomeContent() {
   const { data, error } = await getHomeData();
-  const activeBanner = data?.banners?.[0] ?? null;
+  const banners = data?.banners ?? [];
   const featuredProducts = data?.featured_products ?? [];
 
   return (
     <>
-      <HeroBanner banner={activeBanner} products={featuredProducts} />
+      <CampaignCarousel banners={banners} />
+      <HeroBanner products={featuredProducts} />
       <CategoryStrip products={featuredProducts} />
 
       <section
         id="produk-pilihan"
         aria-labelledby="judul-produk-pilihan"
-        className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
+        className="mx-auto w-full max-w-7xl scroll-mt-28 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
       >
         {error ? (
           <>

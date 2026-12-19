@@ -60,7 +60,7 @@ export function PoFlowSection() {
     <section
       id="alur-po"
       aria-labelledby="judul-alur-po"
-      className="border-t border-garis bg-white"
+      className="scroll-mt-28 border-t border-garis bg-white"
     >
       <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="max-w-2xl">
@@ -103,8 +103,9 @@ export function PoFlowSection() {
 export function BrandStatement() {
   return (
     <section
+      id="tentang-kamaku"
       aria-labelledby="judul-brand"
-      className="bg-shibori-tua text-white"
+      className="scroll-mt-28 bg-shibori-tua text-white"
     >
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-28">
         <h2
