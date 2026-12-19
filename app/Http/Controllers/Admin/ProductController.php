@@ -23,7 +23,9 @@ class ProductController extends Controller
         $products = Product::with([
             'event',
             'categories',
-            'variants.details' => fn ($query) => $query->withCount('orderItems'),
+            'variants' => fn ($query) => $query->active()->with([
+                'details' => fn ($d) => $d->active()->withCount('orderItems'),
+            ]),
         ])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $query->where('nama_produk', 'like', '%'.trim((string) $request->q).'%');
@@ -74,7 +76,9 @@ class ProductController extends Controller
     {
         $product->load([
             'categories',
-            'variants.details' => fn ($query) => $query->withCount('orderItems'),
+            'variants' => fn ($query) => $query->active()->with([
+                'details' => fn ($d) => $d->active()->withCount('orderItems'),
+            ]),
         ]);
 
         $events = Event::orderBy('tanggal_mulai', 'desc')->get();
@@ -139,6 +143,7 @@ class ProductController extends Controller
         try {
             DB::transaction(function () use ($product, $rows) {
                 $details = $product->variantDetails()
+                    ->where('product_variant_details.is_active', true)
                     ->whereIn('product_variant_details.id', array_keys($rows))
                     ->lockForUpdate()
                     ->get()
@@ -224,19 +229,22 @@ class ProductController extends Controller
             $variantPayload = ['nama_varian' => trim($variantData['nama_varian'])];
 
             if (! empty($variantData['id'])) {
-                $variant = $product->variants()->findOrFail($variantData['id']);
-                $variantPayload['foto_varian'] = $this->replacePublicFile($request,
+                $variant = $product->variants()->active()->findOrFail($variantData['id']);
+                $variantPayload['foto_varian'] = $this->replacePublicFile(
+                    $request,
                     "variants.{$vIndex}.foto_varian",
                     $variant->foto_varian,
                     'products/variants'
                 );
                 $variant->update($variantPayload);
             } else {
-                $variantPayload['foto_varian'] = $this->replacePublicFile($request,
+                $variantPayload['foto_varian'] = $this->replacePublicFile(
+                    $request,
                     "variants.{$vIndex}.foto_varian",
                     null,
                     'products/variants'
                 );
+                $variantPayload['is_active'] = true;
                 $variant = $product->variants()->create($variantPayload);
             }
 
@@ -244,16 +252,46 @@ class ProductController extends Controller
             $this->syncVariantDetails($variant, $vIndex, $variantData['details'] ?? []);
         }
 
+        // Ambil variant aktif yang dihapus Admin dari form
         $removedVariants = $product->variants()
+            ->active()
             ->whereNotIn('id', $keptVariantIds)
-            ->doesntHave('details')
+            ->with('details')
             ->get();
 
         foreach ($removedVariants as $removedVariant) {
-            if ($removedVariant->foto_varian) {
-                Storage::disk('public')->delete($removedVariant->foto_varian);
+            $details = $removedVariant->details;
+            $detailIds = $details->pluck('id');
+
+            if ($detailIds->isNotEmpty()) {
+                DB::table('cart_items')
+                    ->whereIn('product_variant_detail_id', $detailIds)
+                    ->delete();
             }
-            $removedVariant->delete();
+
+            $hasAnyOrder = $details->contains(fn ($detail) => $detail->orderItems()->exists());
+
+            if (! $hasAnyOrder) {
+                $removedVariant->details()->delete();
+
+                if ($removedVariant->foto_varian) {
+                    Storage::disk('public')->delete($removedVariant->foto_varian);
+                }
+
+                $removedVariant->delete();
+                continue;
+            }
+
+            // Ada >= 1 detail yang pernah masuk order_items -> arsipkan satu arah
+            $removedVariant->update(['is_active' => false]);
+
+            foreach ($details as $detail) {
+                if ($detail->orderItems()->exists()) {
+                    $detail->update(['is_active' => false]);
+                } else {
+                    $detail->delete();
+                }
+            }
         }
     }
 
@@ -272,7 +310,7 @@ class ProductController extends Controller
             ];
 
             if (! empty($detailData['id'])) {
-                $detail = $variant->details()->lockForUpdate()->findOrFail($detailData['id']);
+                $detail = $variant->details()->active()->lockForUpdate()->findOrFail($detailData['id']);
 
                 if (
                     ! $isUnlimited
@@ -295,17 +333,32 @@ class ProductController extends Controller
             } else {
                 $basePayload['quantity'] = $isUnlimited ? null : (int) $detailData['sisa_quantity'];
                 $basePayload['quantity_terpakai'] = 0;
+                $basePayload['is_active'] = true;
 
                 $newDetail = $variant->details()->create($basePayload);
                 $keptDetailIds[] = $newDetail->id;
             }
         }
 
-        $variant->details()
+        // Ambil detail aktif yang dihapus Admin dari form
+        $removedDetails = $variant->details()
+            ->active()
             ->whereNotIn('id', $keptDetailIds)
-            ->where('quantity_terpakai', 0)
-            ->doesntHave('orderItems')
-            ->delete();
+            ->get();
+
+        if ($removedDetails->isNotEmpty()) {
+            DB::table('cart_items')
+                ->whereIn('product_variant_detail_id', $removedDetails->pluck('id'))
+                ->delete();
+        }
+
+        foreach ($removedDetails as $removedDetail) {
+            if ($removedDetail->orderItems()->exists()) {
+                $removedDetail->update(['is_active' => false]);
+            } else {
+                $removedDetail->delete();
+            }
+        }
     }
 
     private function replacePublicFile(Request $request, string $field, ?string $oldPath, string $directory): ?string
@@ -356,11 +409,14 @@ class ProductController extends Controller
                             });
                     });
             })->where(function ($stockQ) {
-                $stockQ->doesntHave('variantDetails')
-                ->orWhereHas('variantDetails', function ($d) {
-                    $d->whereNull('product_variant_details.quantity')
-                        ->orWhereColumn('product_variant_details.quantity', '>', 'product_variant_details.quantity_terpakai');
-                });
+                $stockQ->whereDoesntHave('variantDetails', fn ($d) => $d->where('product_variant_details.is_active', true))
+                    ->orWhereHas('variantDetails', function ($d) {
+                        $d->where('product_variant_details.is_active', true)
+                            ->where(function ($qtyQ) {
+                                $qtyQ->whereNull('product_variant_details.quantity')
+                                    ->orWhereColumn('product_variant_details.quantity', '>', 'product_variant_details.quantity_terpakai');
+                            });
+                    });
             });
         };
 

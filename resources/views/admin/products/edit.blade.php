@@ -21,7 +21,7 @@
         <div class="mb-6 border-b border-garis pb-4">
             <h1 class="font-serif text-2xl font-semibold text-tinta">Edit Produk: {{ $product->nama_produk }}</h1>
             <p class="mt-1 text-xs text-badan">
-                Perbarui informasi produk, kontrol buka/tutup PO, variant, detail, sisa stok, dan harga.
+                Perbarui informasi produk, kontrol buka/tutup PO, variant, detail, sisa quantity, dan harga.
             </p>
         </div>
 
