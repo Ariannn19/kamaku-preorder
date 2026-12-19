@@ -2,169 +2,190 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { Menu } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { laravelPath } from "@/lib/home";
+import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
 
   const isHomeActive = pathname === "/";
 
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
+  const navItems = [
+    { label: "Home", href: "/", isExternal: false, active: isHomeActive },
+    {
+      label: "Koleksi",
+      href: laravelPath("/products"),
+      isExternal: true,
+      active: false,
+    },
+    {
+      label: "Edisi Event",
+      href: laravelPath("/products?tipe=event"),
+      isExternal: true,
+      active: false,
+    },
+    {
+      label: "Cara PO",
+      href: "#alur-po",
+      isExternal: false,
+      active: false,
+    },
+  ];
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        toggleRef.current?.focus();
-      }
-    }
-
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("click", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("click", handleClickOutside);
-    };
-  }, [menuOpen]);
+  const kelasLink =
+    "flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors hover:text-shibori";
 
   return (
-    <header className="border-b border-garis bg-white">
-      <div
-        ref={containerRef}
-        className="relative mx-auto flex h-16 w-full max-w-6xl items-stretch justify-between px-4 sm:px-6 lg:px-8"
-      >
-        <Link
-          href="/"
-          className="flex items-center font-serif text-2xl font-semibold text-tinta"
-        >
-          KamaKu
-        </Link>
+    <div className="sticky top-0 z-40">
+      <div className="bg-shibori-tua px-4 py-2 text-center text-sm text-shibori-muda">
+        Pre-order batik shibori Bandung. Produksi terbatas sesuai jadwal PO.
+      </div>
 
-        {/* Navigasi desktop */}
-        <div className="hidden items-stretch gap-6 md:flex">
-          <nav aria-label="Navigasi utama" className="flex items-stretch gap-1">
+      <header className="border-b border-garis bg-white">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-10">
             <Link
               href="/"
-              aria-current={isHomeActive ? "page" : undefined}
-              className={`flex items-center border-b-2 px-3 text-sm font-medium ${
-                isHomeActive
-                  ? "border-shibori text-tinta"
-                  : "border-transparent text-badan hover:border-garis hover:text-tinta"
-              }`}
+              className="font-serif text-2xl font-semibold tracking-tight text-shibori-tua"
             >
-              Home
+              KamaKu
             </Link>
-            <a
-              href={laravelPath("/products")}
-              className="flex items-center border-b-2 border-transparent px-3 text-sm font-medium text-badan hover:border-garis hover:text-tinta"
-            >
-              Produk
-            </a>
-          </nav>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center border border-shibori text-sm font-medium">
-              <a
-                href={laravelPath("/login")}
-                className="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda"
+            <nav
+              aria-label="Navigasi utama"
+              className="hidden items-stretch gap-7 self-stretch md:flex"
+            >
+              {navItems.map((item) =>
+                item.isExternal ? (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    className={cn(kelasLink, "border-transparent text-badan")}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    aria-current={item.active ? "page" : undefined}
+                    className={cn(
+                      kelasLink,
+                      item.active
+                        ? "border-shibori text-shibori"
+                        : "border-transparent text-badan"
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                )
+              )}
+            </nav>
+          </div>
+
+          <div className="hidden items-center gap-2 md:flex">
+            <a
+              href={laravelPath("/login")}
+              className={buttonVariants({ variant: "ghost" })}
+            >
+              Login
+            </a>
+            <a
+              href={laravelPath("/register")}
+              className={buttonVariants({ variant: "default" })}
+            >
+              Register
+            </a>
+          </div>
+
+          <div className="md:hidden">
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger
+                aria-label="Buka menu navigasi"
+                className={buttonVariants({ variant: "outline" })}
               >
-                Login
-              </a>
-              <span aria-hidden="true" className="text-badan">
-                /
-              </span>
-              <a
-                href={laravelPath("/register")}
-                className="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda"
-              >
-                Register
-              </a>
-            </div>
+                <Menu className="size-4" />
+                <span>Menu</span>
+              </SheetTrigger>
+
+              <SheetContent side="right" className="w-[300px] bg-white p-6">
+                <SheetHeader className="text-left">
+                  <SheetTitle className="font-serif text-2xl font-semibold text-shibori-tua">
+                    KamaKu
+                  </SheetTitle>
+                </SheetHeader>
+
+                <Separator className="my-5 bg-garis" />
+
+                <nav aria-label="Navigasi seluler" className="flex flex-col">
+                  {navItems.map((item) =>
+                    item.isExternal ? (
+                      <a
+                        key={item.label}
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        className="flex min-h-11 items-center text-base font-medium text-tinta hover:text-shibori"
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        aria-current={item.active ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-11 items-center text-base font-medium hover:text-shibori",
+                          item.active ? "text-shibori" : "text-tinta"
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    )
+                  )}
+                </nav>
+
+                <Separator className="my-5 bg-garis" />
+
+                <div className="flex flex-col gap-2.5">
+                  <a
+                    href={laravelPath("/login")}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full"
+                    )}
+                  >
+                    Login
+                  </a>
+                  <a
+                    href={laravelPath("/register")}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      buttonVariants({ variant: "default" }),
+                      "w-full"
+                    )}
+                  >
+                    Register
+                  </a>
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
-
-        {/* Tombol menu mobile */}
-        <div className="flex items-center md:hidden">
-          <button
-            ref={toggleRef}
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav-panel"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex min-h-11 items-center gap-2 border border-garis px-3 text-sm font-medium text-tinta hover:bg-shibori-muda"
-          >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 18 18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <path d="M2 5h14M2 9h14M2 13h14" />
-            </svg>
-            <span>Menu</span>
-          </button>
-
-          {menuOpen && (
-            <div
-              id="mobile-nav-panel"
-              className="absolute left-0 right-0 top-full z-40 border-y border-garis bg-white px-4 py-2 sm:px-6"
-            >
-              <nav aria-label="Navigasi seluler" className="flex flex-col">
-                <Link
-                  href="/"
-                  aria-current={isHomeActive ? "page" : undefined}
-                  onClick={() => setMenuOpen(false)}
-                  className={`flex min-h-11 items-center border-b border-garis text-sm font-medium ${
-                    isHomeActive ? "text-shibori" : "text-tinta"
-                  }`}
-                >
-                  Home
-                </Link>
-                <a
-                  href={laravelPath("/products")}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center border-b border-garis text-sm font-medium text-tinta"
-                >
-                  Produk
-                </a>
-                <a
-                  href={laravelPath("/login")}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center border-b border-garis text-sm font-medium text-tinta"
-                >
-                  Login
-                </a>
-                <a
-                  href={laravelPath("/register")}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center text-sm font-medium text-tinta"
-                >
-                  Register
-                </a>
-              </nav>
-            </div>
-          )}
-        </div>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }
