@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Api\PostalCodeController;
+use App\Http\Controllers\Api\ShippingApiController;
 use App\Http\Controllers\Api\VariantApiController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Customer\AddressController;
@@ -54,15 +55,13 @@ Route::middleware(['auth', 'role:customer'])
         Route::patch('/keranjang/{variant}', [CartController::class, 'update'])->name('cart.update');
         Route::delete('/keranjang/{variant}', [CartController::class, 'destroy'])->name('cart.destroy');
 
-        // Checkout & Simpan Alamat Baru
-        Route::view('/checkout', 'customer.checkout.index')->name('checkout.index');
-
         // Buku Alamat Pengiriman (T-08a)
         Route::get('/alamat', [AddressController::class, 'index'])->name('addresses.index');
         Route::post('/alamat', [AddressController::class, 'store'])->name('addresses.store');
         Route::put('/alamat/{address}', [AddressController::class, 'update'])->name('addresses.update');
         Route::patch('/alamat/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.set-default');
         Route::delete('/alamat/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+
         // Checkout Transaksional FIFO (T-10a)
         Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
         Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
@@ -112,3 +111,14 @@ Route::get('/api/products/{product}/variants/{variant}', [VariantApiController::
 
 Route::get('/api/postal-code', [PostalCodeController::class, 'lookup'])
     ->name('api.postal-code');
+
+// API RajaOngkir V2 Komerce (memakai session web + throttle kuota API)
+Route::middleware(['auth', 'throttle:30,1'])
+    ->prefix('api/shipping')
+    ->name('api.shipping.')
+    ->group(function (): void {
+        Route::get('/destinations', [ShippingApiController::class, 'destinations'])
+            ->name('destinations');
+        Route::post('/cost', [ShippingApiController::class, 'cost'])
+            ->name('cost');
+    });

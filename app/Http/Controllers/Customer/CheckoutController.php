@@ -10,6 +10,7 @@ use App\Models\OrderStatusLog;
 use App\Models\ProductVariantDetail;
 use App\Models\UserAddress;
 use App\Services\MidtransService;
+use App\Services\RajaOngkirService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +19,6 @@ use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
-    private const DEFAULT_ONGKIR = 15000;
-
     public function index(Request $request): View|RedirectResponse
     {
         $cartItems = session('cart', []);
@@ -49,17 +48,25 @@ class CheckoutController extends Controller
                 ->whereDate('tanggal_berakhir', '>=', now())
                 ->first();
 
-        $ongkosKirim = self::DEFAULT_ONGKIR;
+        $totalBeratGram = $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
+            $qty = max(1, (int) ($cartItems[$detail->id]['qty'] ?? 1));
+
+            return (int) $detail->berat_gram * $qty;
+        });
+
+        // Nilai awal 0 sampai customer memilih alamat & layanan kurir real-time
+        $ongkosKirim = 0;
 
         return view('customer.checkout.index', compact(
             'cartItems',
             'userAddresses',
             'event',
-            'ongkosKirim'
+            'ongkosKirim',
+            'totalBeratGram'
         ));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, RajaOngkirService $rajaOngkir): RedirectResponse
     {
         $cart = session('cart', []);
         if (empty($cart)) {
@@ -70,27 +77,92 @@ class CheckoutController extends Controller
         $validated = $request->validate([
             'metode_pemenuhan' => ['required', 'in:ekspedisi,ots_event'],
             'user_address_id' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'integer', 'exists:user_addresses,id'],
-            'kurir' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'string', 'max:50'],
+            'kurir' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'string', 'max:30'],
+            'layanan_kurir' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'string', 'max:50'],
         ], [
             'user_address_id.required_if' => 'Pilih alamat pengiriman terlebih dahulu untuk metode ekspedisi.',
             'kurir.required_if' => 'Pilih kurir pengiriman terlebih dahulu.',
+            'layanan_kurir.required_if' => 'Pilih layanan kurir terlebih dahulu (mis. REG / EZ / Pos Reguler).',
         ]);
 
         $user = $request->user();
         $metode = $validated['metode_pemenuhan'];
         $address = null;
 
-        if ($metode === 'ekspedisi') {
-            $address = UserAddress::where('user_id', $user->id)
-                ->findOrFail($validated['user_address_id']);
-        }
-
         // Urutkan ID detail untuk mencegah database deadlock saat transaksi bersamaan (FIFO)
         ksort($cart);
         $detailIds = array_map('intval', array_keys($cart));
 
+        $estimatedWeight = 0;
+        $ongkir = 0;
+        $kurir = null;
+        $layananKurir = null;
+        $estimasiPengiriman = null;
+
+        // Validasi ongkir real-time di luar DB::transaction() agar tidak menahan lockForUpdate
+        if ($metode === 'ekspedisi') {
+            $address = UserAddress::where('user_id', $user->id)
+                ->findOrFail($validated['user_address_id']);
+
+            if (! $address->rajaongkir_destination_id) {
+                throw ValidationException::withMessages([
+                    'user_address_id' => 'Alamat ini belum terhubung ke data wilayah RajaOngkir. Silakan perbarui alamat terlebih dahulu.',
+                ]);
+            }
+
+            $weightMap = ProductVariantDetail::whereIn('id', $detailIds)
+                ->pluck('berat_gram', 'id');
+
+            foreach ($cart as $detailId => $item) {
+                $qty = max(1, (int) ($item['qty'] ?? 1));
+                $estimatedWeight += (int) ($weightMap[(int) $detailId] ?? 0) * $qty;
+            }
+
+            if ($estimatedWeight <= 0) {
+                return redirect()->route('customer.cart.index')
+                    ->with('error', 'Berat produk di keranjang tidak valid. Periksa kembali item belanja Anda.');
+            }
+
+            try {
+                $selectedShipping = $rajaOngkir->resolveSelectedService(
+                    (int) $address->rajaongkir_destination_id,
+                    $estimatedWeight,
+                    $validated['kurir'],
+                    $validated['layanan_kurir']
+                );
+            } catch (\Throwable $e) {
+                report($e);
+
+                throw ValidationException::withMessages([
+                    'kurir' => 'Gagal memverifikasi ongkos kirim saat ini. Silakan coba beberapa saat lagi.',
+                ]);
+            }
+
+            if (! $selectedShipping) {
+                throw ValidationException::withMessages([
+                    'layanan_kurir' => 'Layanan kurir yang dipilih tidak tersedia untuk alamat atau berat ini. Silakan pilih ulang.',
+                ]);
+            }
+
+            $ongkir = (int) $selectedShipping['cost'];
+            $kurir = $selectedShipping['code'];
+            $layananKurir = $selectedShipping['service'];
+            $estimasiPengiriman = $selectedShipping['etd'];
+        }
+
         try {
-            $order = DB::transaction(function () use ($cart, $detailIds, $user, $metode, $address, $validated): Order {
+            $order = DB::transaction(function () use (
+                $cart,
+                $detailIds,
+                $user,
+                $metode,
+                $address,
+                $estimatedWeight,
+                $ongkir,
+                $kurir,
+                $layananKurir,
+                $estimasiPengiriman
+            ): Order {
                 $lockedDetails = ProductVariantDetail::with('variant.product.event')
                     ->whereIn('id', $detailIds)
                     ->orderBy('id')
@@ -99,6 +171,7 @@ class CheckoutController extends Controller
                     ->keyBy('id');
 
                 $subtotal = 0;
+                $totalBeratGram = 0;
                 $preparedItems = [];
                 $eventIds = collect();
 
@@ -112,12 +185,6 @@ class CheckoutController extends Controller
                         $nama = $item['nama_produk'] ?? 'Produk';
                         throw ValidationException::withMessages([
                             'cart' => "Periode pre-order untuk {$nama} sudah ditutup atau produk tidak lagi tersedia.",
-                        ]);
-                    }
-
-                    if (! empty($product->maks_qty_per_order) && $qty > (int) $product->maks_qty_per_order) {
-                        throw ValidationException::withMessages([
-                            'cart' => "Jumlah {$product->nama_produk} melebihi batas maksimal {$product->maks_qty_per_order} pcs per pesanan.",
                         ]);
                     }
 
@@ -142,7 +209,9 @@ class CheckoutController extends Controller
                     $hargaSatuan = (int) ($detail->harga_promo ?? $detail->harga_asli);
                     $beratGram = (int) $detail->berat_gram;
                     $subtotalItem = $hargaSatuan * $qty;
+
                     $subtotal += $subtotalItem;
+                    $totalBeratGram += $beratGram * $qty;
 
                     $preparedItems[] = [
                         'detail' => $detail,
@@ -156,6 +225,12 @@ class CheckoutController extends Controller
                     ];
                 }
 
+                if ($metode === 'ekspedisi' && $totalBeratGram !== $estimatedWeight) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Berat item di keranjang berubah. Silakan ulangi pemilihan ongkos kirim.',
+                    ]);
+                }
+
                 $uniqueEventIds = $eventIds->unique()->values();
                 if ($metode === 'ots_event' && $uniqueEventIds->count() > 1) {
                     throw ValidationException::withMessages([
@@ -164,22 +239,25 @@ class CheckoutController extends Controller
                 }
 
                 $eventId = $uniqueEventIds->count() === 1 ? $uniqueEventIds->first() : null;
-                $ongkir = $metode === 'ekspedisi' ? self::DEFAULT_ONGKIR : 0;
 
                 $order = Order::create([
                     'kode_pesanan' => 'KMK-'.now()->format('YmdHis').'-'.random_int(10, 99),
                     'user_id' => $user->id,
                     'event_id' => $eventId,
                     'metode_pemenuhan' => $metode,
-                    'snapshot_nama_penerima' => $address?->nama_penerima,
-                    'snapshot_no_telepon' => $address?->no_telepon,
+                    'snapshot_nama_penerima' => $address?->nama_penerima ?? $user->name,
+                    'snapshot_no_telepon' => $address?->no_telepon ?? ($user->phone ?: '-'),
                     'snapshot_alamat_lengkap' => $address
                         ? "{$address->alamat_rincian}, Kel. {$address->kelurahan_desa}, Kec. {$address->kecamatan}, {$address->kota_kabupaten}, {$address->provinsi}"
                         : null,
                     'snapshot_kode_pos' => $address?->kode_pos,
-                    'kurir' => $metode === 'ekspedisi' ? $validated['kurir'] : null,
+                    'total_berat_gram' => $totalBeratGram,
+                    'kurir' => $metode === 'ekspedisi' ? $kurir : null,
+                    'layanan_kurir' => $metode === 'ekspedisi' ? $layananKurir : null,
+                    'estimasi_pengiriman' => $metode === 'ekspedisi' ? $estimasiPengiriman : null,
                     'subtotal' => $subtotal,
                     'ongkos_kirim' => $ongkir,
+                    'biaya_admin_midtrans' => 0,
                     'total_bayar' => $subtotal + $ongkir,
                     'payment_status' => 'pending',
                     'payment_expired_at' => now()->addHour(),
