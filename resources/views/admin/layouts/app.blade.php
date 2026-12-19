@@ -45,32 +45,32 @@
 
             <nav aria-label="Navigasi admin" class="flex-1 space-y-1 overflow-y-auto p-3">
                 <a href="{{ route('admin.dashboard') }}"
-                   @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif
-                   class="{{ $navBase }} {{ request()->routeIs('admin.dashboard') ? $navAktif : $navBiasa }}">
+                @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif
+                class="{{ $navBase }} {{ request()->routeIs('admin.dashboard') ? $navAktif : $navBiasa }}">
                     <span>Dashboard</span>
                 </a>
-                <a href="{{ route('admin.events.index') }}"
-                   @if (request()->routeIs('admin.events.*')) aria-current="page" @endif
-                   class="{{ $navBase }} {{ request()->routeIs('admin.events.*') ? $navAktif : $navBiasa }}">
-                    <span>Event</span>
-                </a>
                 <a href="{{ route('admin.categories.index') }}"
-                   @if (request()->routeIs('admin.categories.*')) aria-current="page" @endif
-                   class="{{ $navBase }} {{ request()->routeIs('admin.categories.*') ? $navAktif : $navBiasa }}">
-                    <span>Kategori Tag</span>
+                @if (request()->routeIs('admin.categories.*')) aria-current="page" @endif
+                class="{{ $navBase }} {{ request()->routeIs('admin.categories.*') ? $navAktif : $navBiasa }}">
+                    <span>Kategori</span>
+                </a>
+                <a href="{{ route('admin.events.index') }}"
+                @if (request()->routeIs('admin.events.*')) aria-current="page" @endif
+                class="{{ $navBase }} {{ request()->routeIs('admin.events.*') ? $navAktif : $navBiasa }}">
+                    <span>Event</span>
                 </a>
                 @if(Route::has('admin.products.index'))
                     <a href="{{ route('admin.products.index') }}"
-                       @if (request()->routeIs('admin.products.*')) aria-current="page" @endif
-                       class="{{ $navBase }} {{ request()->routeIs('admin.products.*') ? $navAktif : $navBiasa }}">
-                        <span>Katalog Produk</span>
+                    @if (request()->routeIs('admin.products.*')) aria-current="page" @endif
+                    class="{{ $navBase }} {{ request()->routeIs('admin.products.*') ? $navAktif : $navBiasa }}">
+                        <span>Produk</span>
                     </a>
                 @endif
                 @if(Route::has('admin.orders.index'))
                     <a href="{{ route('admin.orders.index') }}"
-                       @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif
-                       class="{{ $navBase }} {{ request()->routeIs('admin.orders.*') ? $navAktif : $navBiasa }}">
-                        <span>Kelola Pesanan</span>
+                    @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif
+                    class="{{ $navBase }} {{ request()->routeIs('admin.orders.*') ? $navAktif : $navBiasa }}">
+                        <span>Pesanan</span>
                     </a>
                 @endif
             </nav>

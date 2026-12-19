@@ -9,7 +9,7 @@
         <div>
             <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Ringkasan Operasional KamaKu</h1>
             <p class="mt-1.5 text-sm text-badan">
-                Pantau antrean produksi PO, pengambilan booth OTS, dan ketersediaan kuota varian produk.
+                Pantau antrean produksi PO, pengambilan booth OTS, dan ketersediaan quantity varian produk.
             </p>
         </div>
 
@@ -53,7 +53,7 @@
         <div class="border border-garis bg-white p-5">
             <p class="text-xs font-semibold uppercase tracking-wider text-badan">Menunggu Pembayaran</p>
             <p class="mt-2 font-serif text-3xl font-semibold tabular-nums text-tinta">{{ $stats['menunggu_pembayaran'] }}</p>
-            <p class="mt-1 text-xs text-badan">Kuota sementara terkunci (batas 1 jam)</p>
+            <p class="mt-1 text-xs text-badan">Quantity sementara terkunci (batas 1 jam)</p>
         </div>
 
         <div class="border border-garis bg-white p-5">
@@ -63,7 +63,7 @@
         </div>
     </section>
 
-    {{-- Grid Utama: Antrean Pesanan & Pantauan Kuota Varian --}}
+    {{-- Grid Utama: Antrean Pesanan & Pantauan Quantity Varian --}}
     <div class="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
         {{-- Panel Kiri: Antrean Pesanan Perlu Tindak Lanjut --}}
         <section aria-labelledby="heading-antrean-pesanan" class="border border-garis bg-white">
@@ -123,12 +123,12 @@
             </div>
         </section>
 
-        {{-- Panel Kanan: Pantauan Kuota Varian Produk --}}
-        <section aria-labelledby="heading-kuota-varian" class="h-fit border border-garis bg-white">
+        {{-- Panel Kanan: Pantauan Quantity Detail Varian Produk --}}
+        <section aria-labelledby="heading-quantity-varian" class="h-fit border border-garis bg-white">
             <div class="flex items-center justify-between gap-3 border-b border-garis px-6 py-4">
                 <div>
-                    <h2 id="heading-kuota-varian" class="font-serif text-lg font-semibold text-tinta">Pantauan Kuota Varian PO</h2>
-                    <p class="mt-0.5 text-xs text-badan">Varian dengan tingkat pemakaian kuota tertinggi.</p>
+                    <h2 id="heading-quantity-varian" class="font-serif text-lg font-semibold text-tinta">Pantauan Quantity PO</h2>
+                    <p class="mt-0.5 text-xs text-badan">Detail varian dengan tingkat pemakaian quantity tertinggi.</p>
                 </div>
                 @if (Route::has('admin.products.index'))
                     <a href="{{ route('admin.products.index') }}"
@@ -139,21 +139,21 @@
             </div>
 
             <div class="divide-y divide-garis">
-                @forelse ($criticalVariants as $variant)
+                @forelse ($criticalVariants as $detail)
                     @php
-                        $kuotaPo = max(1, (int) $variant->kuota_po);
-                        $terpakai = (int) $variant->kuota_terpakai;
-                        $sisa = max(0, $kuotaPo - $terpakai);
-                        $persen = min(100, (int) round(($terpakai / $kuotaPo) * 100));
+                        $quantityPo = max(1, (int) $detail->quantity);
+                        $terpakai = (int) $detail->quantity_terpakai;
+                        $sisa = max(0, $quantityPo - $terpakai);
+                        $persen = min(100, (int) round(($terpakai / $quantityPo) * 100));
                     @endphp
                     <div class="space-y-1.5 px-6 py-3.5">
                         <div class="flex items-start justify-between gap-2 text-xs">
                             <div>
-                                <p class="font-semibold text-tinta">{{ $variant->product?->nama_produk ?? '-' }}</p>
-                                <p class="text-badan">{{ $variant->warna }} &middot; Ukuran {{ $variant->ukuran }}</p>
+                                <p class="font-semibold text-tinta">{{ $detail->variant?->product?->nama_produk ?? '-' }}</p>
+                                <p class="text-badan">{{ $detail->variant?->nama_varian ?? '-' }} &middot; {{ $detail->spesifikasi }}</p>
                             </div>
                             <span class="font-mono font-semibold tabular-nums {{ $sisa === 0 ? 'text-red-700' : 'text-tinta' }}">
-                                {{ $terpakai }}/{{ $kuotaPo }}
+                                {{ $terpakai }}/{{ $quantityPo }}
                             </span>
                         </div>
 
@@ -162,12 +162,12 @@
                         </div>
 
                         <p class="text-[11px] {{ $sisa === 0 ? 'font-semibold text-red-700' : 'text-badan' }}">
-                            {{ $sisa === 0 ? 'Kuota penuh' : "Sisa {$sisa} pcs ({$persen}% terisi)" }}
+                            {{ $sisa === 0 ? 'Quantity habis' : "Sisa {$sisa} pcs ({$persen}% terisi)" }}
                         </p>
                     </div>
                 @empty
                     <div class="px-6 py-10 text-center text-xs text-badan">
-                        Belum ada varian produk aktif yang menggunakan batas kuota PO.
+                        Belum ada detail varian produk aktif yang menggunakan batas quantity PO.
                     </div>
                 @endforelse
             </div>

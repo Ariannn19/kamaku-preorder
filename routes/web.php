@@ -92,7 +92,8 @@ Route::middleware(['auth', 'role:admin,owner'])
         // Kelola Operasional Pesanan & Laporan (T-11 & T-14)
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
-        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
+        // Route::get('reports', [ReportController::class, 'index'])->name('reports.index'); // aktifkan lagi jika Admin\ReportController sudah dibuat
     });
 
 // Area Khusus Owner (Dashboard & Laporan Read-Only)

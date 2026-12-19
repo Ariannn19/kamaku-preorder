@@ -63,7 +63,7 @@ class OrderController extends Controller
             'user',
             'event',
             'items.product',
-            'items.productVariantDetail.variant',
+            'items.variantDetail.variant',
             'statusLogs.changedBy',
         ]);
 

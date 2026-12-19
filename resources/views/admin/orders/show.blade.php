@@ -16,6 +16,19 @@
     $currentBadge = $statusLabels[$order->order_status] ?? ['label' => $order->order_status, 'badge' => 'border-garis bg-kanvas text-badan'];
     $isTerminal = in_array($order->order_status, ['selesai', 'dibatalkan'], true);
     $inputClass = 'mt-1.5 min-h-11 w-full border border-slate-500 bg-white px-3 text-sm text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori';
+
+    // Normalisasi nomor WA (08xx -> 628xx) untuk Ekspedisi & OTS
+    $rawPhone = (string) ($order->snapshot_no_telepon ?? '');
+    $cleanPhone = preg_replace('/\D+/', '', $rawPhone);
+    if (str_starts_with($cleanPhone, '0')) {
+        $cleanPhone = '62' . substr($cleanPhone, 1);
+    } elseif ($cleanPhone !== '' && ! str_starts_with($cleanPhone, '62')) {
+        $cleanPhone = '62' . $cleanPhone;
+    }
+
+    $customerName = $order->snapshot_nama_penerima ?? $order->user?->name ?? 'Pelanggan';
+    $waText = "Halo {$customerName}, kami dari KamaKu ingin menginformasikan terkait pesanan Anda dengan kode {$order->kode_pesanan}.";
+    $waUrl = $cleanPhone !== '' ? 'https://wa.me/' . $cleanPhone . '?text=' . urlencode($waText) : null;
 @endphp
 
 <div class="mx-auto max-w-6xl space-y-6 font-sans text-tinta">
@@ -70,13 +83,16 @@
 
                 <div class="divide-y divide-garis">
                     @foreach ($order->items as $item)
+                        @php
+                            $hargaSatuan = $item->snapshot_harga_satuan ?? $item->harga_satuan ?? ($item->subtotal_item / max(1, (int) $item->qty));
+                        @endphp
                         <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                             <div>
                                 <p class="font-semibold text-tinta">{{ $item->snapshot_nama_produk }}</p>
                                 <p class="mt-0.5 text-xs text-badan">
-                                    Warna: <span class="text-tinta">{{ $item->snapshot_warna }}</span> &middot;
-                                    Ukuran: <span class="text-tinta">{{ $item->snapshot_ukuran }}</span> &middot;
-                                    Harga: <span class="tabular-nums">Rp {{ number_format($item->harga_satuan, 0, ',', '.') }} &times; {{ $item->qty }} pcs</span>
+                                    Varian: <span class="text-tinta">{{ $item->snapshot_varian ?? $item->snapshot_warna ?? '-' }}</span> &middot;
+                                    Spesifikasi: <span class="text-tinta">{{ $item->snapshot_spesifikasi ?? $item->snapshot_ukuran ?? '-' }}</span> &middot;
+                                    Harga: <span class="tabular-nums">Rp {{ number_format($hargaSatuan, 0, ',', '.') }} &times; {{ $item->qty }} pcs</span>
                                 </p>
                             </div>
                             <p class="whitespace-nowrap font-semibold tabular-nums text-tinta">
@@ -104,7 +120,18 @@
 
             {{-- Informasi Pelanggan & Pemenuhan --}}
             <section aria-labelledby="heading-info-pelanggan" class="space-y-4 border border-garis bg-white p-6">
-                <h2 id="heading-info-pelanggan" class="border-b border-garis pb-3 font-serif text-lg font-semibold text-tinta">Informasi Pelanggan &amp; Pemenuhan</h2>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis pb-3">
+                    <h2 id="heading-info-pelanggan" class="font-serif text-lg font-semibold text-tinta">Informasi Pelanggan &amp; Pemenuhan</h2>
+
+                    @if ($waUrl)
+                        <a href="{{ $waUrl }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex min-h-10 items-center gap-2 border border-emerald-700 bg-emerald-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800">
+                            <span>Hubungi via WhatsApp</span>
+                        </a>
+                    @endif
+                </div>
 
                 <dl class="grid gap-4 text-sm sm:grid-cols-2">
                     <div>
@@ -123,11 +150,15 @@
                         @endif
                     </div>
 
+                    <div>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-badan">No. Telepon / WhatsApp</dt>
+                        <dd class="mt-0.5 font-mono text-sm tabular-nums text-tinta">{{ $rawPhone !== '' ? $rawPhone : '-' }}</dd>
+                    </div>
+
                     @if ($order->metode_pemenuhan === 'ekspedisi')
                         <div>
                             <dt class="text-xs font-semibold uppercase tracking-wider text-badan">Penerima</dt>
                             <dd class="mt-0.5 font-medium text-tinta">{{ $order->snapshot_nama_penerima ?? '-' }}</dd>
-                            <dd class="text-xs tabular-nums text-badan">{{ $order->snapshot_no_telepon ?? '-' }}</dd>
                         </div>
 
                         <div>
