@@ -28,9 +28,17 @@ class CartController extends Controller
                 $variant = $detail?->variant;
                 $product = $variant?->product;
 
-                if (! $detail || ! $variant || ! $product || $product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
+                if (
+                    ! $detail
+                    || ! $variant
+                    || ! $product
+                    || ! $detail->is_active
+                    || ! $variant->is_active
+                    || $product->status_katalog !== 'aktif'
+                    || $product->po_status !== 'open'
+                ) {
                     $nama = $item['nama_produk'] ?? 'Produk';
-                    $warnings[] = "{$nama} dihapus dari keranjang karena periode pre-order sudah ditutup atau produk tidak tersedia.";
+                    $warnings[] = "{$nama} dihapus dari keranjang karena varian tidak tersedia atau periode pre-order sudah ditutup.";
 
                     continue;
                 }
@@ -65,12 +73,6 @@ class CartController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $detailId = (int) $request->input(
-            'product_variant_detail_id',
-            $request->input('detail_id', $request->input('product_variant_id', $request->input('variant_id')))
-        );
-        $request->merge(['product_variant_detail_id' => $detailId]);
-
         $validated = $request->validate([
             'product_variant_detail_id' => ['required', 'integer', 'exists:product_variant_details,id'],
             'qty' => ['nullable', 'integer', 'min:1'],
@@ -82,8 +84,12 @@ class CartController extends Controller
         $variant = $detail->variant;
         $product = $variant?->product;
 
-        if (! $variant || ! $product || $product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
-            $pesanStatus = $product?->po_status === 'coming_soon'
+        if (! $variant || ! $product || ! $detail->is_active || ! $variant->is_active) {
+            return back()->with('error', 'Varian atau spesifikasi produk ini sudah tidak tersedia.');
+        }
+
+        if ($product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
+            $pesanStatus = $product->po_status === 'coming_soon'
                 ? 'Periode pre-order produk ini belum dibuka.'
                 : 'Periode pre-order produk ini sudah ditutup.';
 
@@ -131,12 +137,20 @@ class CartController extends Controller
         $variant = $detailModel?->variant;
         $product = $variant?->product;
 
-        if (! $detailModel || ! $variant || ! $product || $product->status_katalog !== 'aktif' || $product->po_status !== 'open') {
+        if (
+            ! $detailModel
+            || ! $variant
+            || ! $product
+            || ! $detailModel->is_active
+            || ! $variant->is_active
+            || $product->status_katalog !== 'aktif'
+            || $product->po_status !== 'open'
+        ) {
             unset($cart[$detail]);
             session(['cart' => $cart]);
 
             return redirect()->route('customer.cart.index')
-                ->with('error', 'Item dihapus karena periode pre-order produk sudah ditutup.');
+                ->with('error', 'Item dihapus karena varian tidak tersedia atau periode pre-order produk sudah ditutup.');
         }
 
         $maxQty = $this->resolveMaxAllowedQty($product, $detailModel);
@@ -180,7 +194,10 @@ class CartController extends Controller
     private function formatCartItem(Product $product, ProductVariantDetail $detail, int $qty, int $maxQty): array
     {
         $variant = $detail->variant;
-        $hargaSatuan = (int) ($detail->harga_promo ?? $detail->harga_asli);
+        $hargaAsli = (int) $detail->harga_asli;
+        $hargaSatuan = ($detail->harga_promo !== null && (int) $detail->harga_promo < $hargaAsli)
+            ? (int) $detail->harga_promo
+            : $hargaAsli;
 
         return [
             'detail_id' => $detail->id,
@@ -189,7 +206,7 @@ class CartController extends Controller
             'nama_produk' => $product->nama_produk,
             'nama_varian' => $variant->nama_varian,
             'spesifikasi' => $detail->spesifikasi,
-            'harga_asli' => (int) $detail->harga_asli,
+            'harga_asli' => $hargaAsli,
             'harga_satuan' => $hargaSatuan,
             'berat_gram' => (int) $detail->berat_gram,
             'qty' => $qty,

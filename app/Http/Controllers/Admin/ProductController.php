@@ -261,14 +261,6 @@ class ProductController extends Controller
 
         foreach ($removedVariants as $removedVariant) {
             $details = $removedVariant->details;
-            $detailIds = $details->pluck('id');
-
-            if ($detailIds->isNotEmpty()) {
-                DB::table('cart_items')
-                    ->whereIn('product_variant_detail_id', $detailIds)
-                    ->delete();
-            }
-
             $hasAnyOrder = $details->contains(fn ($detail) => $detail->orderItems()->exists());
 
             if (! $hasAnyOrder) {
@@ -279,6 +271,7 @@ class ProductController extends Controller
                 }
 
                 $removedVariant->delete();
+
                 continue;
             }
 
@@ -346,12 +339,6 @@ class ProductController extends Controller
             ->whereNotIn('id', $keptDetailIds)
             ->get();
 
-        if ($removedDetails->isNotEmpty()) {
-            DB::table('cart_items')
-                ->whereIn('product_variant_detail_id', $removedDetails->pluck('id'))
-                ->delete();
-        }
-
         foreach ($removedDetails as $removedDetail) {
             if ($removedDetail->orderItems()->exists()) {
                 $removedDetail->update(['is_active' => false]);
@@ -408,13 +395,13 @@ class ProductController extends Controller
                                     ->orWhereHas('event', fn ($ev) => $ev->where('tanggal_mulai', '<=', $now)->orWhereNull('tanggal_mulai'));
                             });
                     });
-            })->where(function ($stockQ) {
-                $stockQ->whereDoesntHave('variantDetails', fn ($d) => $d->where('product_variant_details.is_active', true))
-                    ->orWhereHas('variantDetails', function ($d) {
-                        $d->where('product_variant_details.is_active', true)
+            })->whereHas('variants', function ($v) {
+                $v->where('is_active', true)
+                    ->whereHas('details', function ($d) {
+                        $d->where('is_active', true)
                             ->where(function ($qtyQ) {
-                                $qtyQ->whereNull('product_variant_details.quantity')
-                                    ->orWhereColumn('product_variant_details.quantity', '>', 'product_variant_details.quantity_terpakai');
+                                $qtyQ->whereNull('quantity')
+                                    ->orWhereColumn('quantity', '>', 'quantity_terpakai');
                             });
                     });
             });
