@@ -273,7 +273,7 @@
         white-space: nowrap;
     }
 
-    /* Toggle switch Card 2 (pasti tampil sesuai sketsa) */
+    /* Toggle switch Card 2 */
     .kmk-switch-row {
         display: flex;
         align-items: center;
@@ -744,7 +744,7 @@
                     </div>
 
                     <div id="generalScheduleNotice" class="hidden kmk-note-gray">
-                        Produk <strong>General</strong> selalu buka tanpa batas tanggal selama sisa stok tersedia atau mode <em>Tanpa Batas</em> aktif.
+                        Produk <strong>General</strong> selalu buka tanpa batas tanggal selama sisa quantity tersedia atau mode <em>Tanpa Batas</em> aktif.
                     </div>
                 </div>
 
@@ -784,7 +784,7 @@
             <div class="flex flex-wrap justify-between gap-2 kmk-note-gray">
                 <span>
                     <strong>Validasi:</strong>
-                    Harga promo &lt; Harga asli &middot; Berat &ge; 1 gram &middot; Sisa Stok wajib &ge; 0 jika <em>Tanpa Batas</em> tidak dicentang.
+                    Harga promo &lt; Harga asli &middot; Berat &ge; 1 gram &middot; Sisa Quantity wajib &ge; 0 jika <em>Tanpa Batas</em> tidak dicentang.
                 </span>
                 <span class="font-mono">NULL (Tanpa Batas) != 0 (Habis)</span>
             </div>
@@ -893,7 +893,7 @@
             };
 
             var hasLockedDetail = (v.details || []).some(function (d) { return Boolean(d.locked); });
-            var variantBtnClass = hasLockedDetail ? 'kmk-btn kmk-btn-variant kmk-btn-locked' : 'kmk-btn kmk-btn-variant kmk-btn-danger';
+            var variantBtnClass = 'kmk-btn kmk-btn-variant kmk-btn-danger';
             var fileId = 'variant-foto-' + vIndex;
             var existingFileName = v.foto_varian_url ? 'Foto tersimpan' : 'Belum ada file';
 
@@ -901,6 +901,8 @@
             card.className = 'variant-card border border-garis bg-white';
             card.dataset.vIndex = String(vIndex);
             card.dataset.nextDetail = '0';
+            card.dataset.variantId = String(v.id || '');
+            card.dataset.hasHistory = hasLockedDetail ? '1' : '0';
 
             card.innerHTML = '<div class="kmk-variant-bar">'
                     + '<span class="variant-label kmk-variant-pill">VARIANT</span>'
@@ -922,9 +924,7 @@
                         + '</div>'
                         + fieldError('variants.' + vIndex + '.foto_varian')
                     + '</div>'
-                    + '<button type="button" onclick="removeVariant(this)" ' + (hasLockedDetail ? 'disabled ' : '') + 'class="' + variantBtnClass + '">'
-                        + (hasLockedDetail ? 'Variant Terkunci' : 'Hapus Variant')
-                    + '</button>'
+                    + '<button type="button" onclick="removeVariant(this)" class="' + variantBtnClass + '">Hapus Variant</button>'
                 + '</div>'
                 + '<div class="overflow-x-auto">'
                     + '<table class="kmk-table">'
@@ -935,7 +935,7 @@
                                 + '<th scope="col" style="width:132px;">Harga Promo (Rp)</th>'
                                 + '<th scope="col" style="width:105px;">Berat (g) *</th>'
                                 + '<th scope="col" style="width:100px; text-align:center;">Tanpa Batas</th>'
-                                + '<th scope="col" style="width:205px;">Sisa Stok (Replace) *</th>'
+                                + '<th scope="col" style="width:205px;">Sisa Quantity (Replace) *</th>'
                                 + '<th scope="col" style="width:80px; text-align:center;">Dipesan</th>'
                                 + '<th scope="col" style="width:108px; text-align:right;">Aksi</th>'
                             + '</tr>'
@@ -944,7 +944,7 @@
                     + '</table>'
                 + '</div>'
                 + '<div class="flex flex-wrap items-center justify-between gap-2 border-t border-garis bg-kanvas px-4 py-3">'
-                    + '<span class="text-xs text-badan">Baris yang sudah pernah dipesan (<em>Dipesan &gt; 0</em>) terkunci agar riwayat transaksi aman.</span>'
+                    + '<span class="text-xs text-badan">Jika variant/detail yang sudah pernah dipesan dihapus, data akan diarsipkan dan tidak bisa dikembalikan.</span>'
                     + '<button type="button" onclick="addDetailRow(this.closest(\'.variant-card\'))" class="kmk-btn kmk-btn-primary-outline">'
                         + '+ Tambah Detail'
                     + '</button>'
@@ -971,11 +971,13 @@
             var isUnlimited = Boolean(d.is_unlimited);
             var locked = Boolean(d.locked);
             var prefix = 'variants.' + vIndex + '.details.' + dIndex;
-            var rowBtnClass = locked ? 'kmk-btn kmk-btn-row kmk-btn-locked' : 'kmk-btn kmk-btn-row kmk-btn-danger';
+            var rowBtnClass = 'kmk-btn kmk-btn-row kmk-btn-danger';
 
             var tr = document.createElement('tr');
             tr.className = 'detail-row';
             tr.dataset.dipesan = String(d.dipesan || 0);
+            tr.dataset.detailId = String(d.id || '');
+            tr.dataset.hasHistory = locked ? '1' : '0';
             tr.innerHTML = '<td>'
                     + '<input type="hidden" name="variants[' + vIndex + '][details][' + dIndex + '][id]" value="' + escHtml(d.id) + '">'
                     + '<input type="hidden" name="variants[' + vIndex + '][details][' + dIndex + '][terpakai_awal]" value="' + escHtml(d.dipesan || 0) + '">'
@@ -1018,9 +1020,7 @@
                     + '<div class="kmk-dipesan-box font-mono">' + Number(d.dipesan || 0) + '</div>'
                 + '</td>'
                 + '<td style="text-align:right;">'
-                    + '<button type="button" onclick="removeDetailRow(this)" ' + (locked ? 'disabled ' : '') + 'class="' + rowBtnClass + '">'
-                        + (locked ? 'Terkunci' : 'Hapus')
-                    + '</button>'
+                    + '<button type="button" onclick="removeDetailRow(this)" class="' + rowBtnClass + '">Hapus</button>'
                 + '</td>';
 
             card.querySelector('.details-body').appendChild(tr);
@@ -1057,21 +1057,35 @@
 
         window.removeDetailRow = function (button) {
             var card = button.closest('.variant-card');
+            var row = button.closest('.detail-row');
             if (card.querySelectorAll('.detail-row').length <= 1) {
                 alert('Setiap variant wajib memiliki minimal 1 detail.');
                 return;
             }
-            button.closest('.detail-row').remove();
+            if (row.dataset.detailId) {
+                var ok = confirm('Yakin ingin menghapus data ini? Jika sudah pernah dipesan, data akan diarsipkan dan tidak bisa dikembalikan.');
+                if (!ok) {
+                    return;
+                }
+            }
+            row.remove();
             refreshVariantLabelsAndSummary();
         };
 
         window.removeVariant = function (button) {
             var container = document.getElementById('variantsContainer');
+            var card = button.closest('.variant-card');
             if (container.querySelectorAll('.variant-card').length <= 1) {
                 alert('Minimal harus ada 1 variant produk.');
                 return;
             }
-            button.closest('.variant-card').remove();
+            if (card.dataset.variantId) {
+                var ok = confirm('Yakin ingin menghapus data ini? Jika sudah pernah dipesan, data akan diarsipkan dan tidak bisa dikembalikan.');
+                if (!ok) {
+                    return;
+                }
+            }
+            card.remove();
             refreshVariantLabelsAndSummary();
         };
 
@@ -1107,7 +1121,7 @@
             var summaryEl = document.getElementById('formSummary');
             if (summaryEl) {
                 summaryEl.textContent =
-                    'Ringkasan: ' + cards.length + ' Variant · ' + totalDetails + ' Detail (' + limitedCount + ' terbatas, ' + unlimitedCount + ' tanpa batas) · Sisa Stok: ' + sisaLabel + ' · Dipesan: ' + totalDipesan + ' pcs';
+                    'Ringkasan: ' + cards.length + ' Variant · ' + totalDetails + ' Detail (' + limitedCount + ' terbatas, ' + unlimitedCount + ' tanpa batas) · Sisa Quantity: ' + sisaLabel + ' · Dipesan: ' + totalDipesan + ' pcs';
             }
         }
 
