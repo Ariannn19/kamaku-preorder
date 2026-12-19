@@ -18,7 +18,8 @@ const playfairDisplay = Playfair_Display({
 
 export const metadata: Metadata = {
   title: "KamaKu | Katalog Batik Pre-Order",
-  description: "Katalog batik pre-order KamaKu. Lihat produk pilihan dan jadwal PO.",
+  description:
+    "Katalog batik shibori pre-order KamaKu dari Bandung. Lihat koleksi pilihan, edisi event, dan jadwal PO.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -37,10 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <SiteHeader />
 
-        <main
-          id="konten"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8"
-        >
+        <main id="konten" className="flex-1">
           {children}
         </main>
 
