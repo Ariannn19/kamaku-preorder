@@ -21,7 +21,12 @@ class DashboardController extends Controller
             'dalam_pengiriman' => Order::where('order_status', 'dikirim')->count(),
         ];
 
-        $activeProductsCount = Product::with(['event', 'variants.details'])
+        $activeProductsCount = Product::with([
+            'event',
+            'variants' => fn ($query) => $query->where('is_active', true)->with([
+                'details' => fn ($detailQuery) => $detailQuery->where('is_active', true),
+            ]),
+        ])
             ->where('status_katalog', '!=', 'diarsipkan')
             ->get()
             ->filter(fn (Product $product): bool => $product->po_status === 'open')
@@ -36,18 +41,21 @@ class DashboardController extends Controller
             ->get();
 
         // 3. Pantauan Detail Produk PO dengan Pemakaian Stok Tertinggi (Hampir Penuh / Habis)
-        $criticalVariants = ProductVariantDetail::with('variant.product.event')
+        $criticalVariants = ProductVariantDetail::where('is_active', true)
+            ->with(['variant.product.event'])
             ->whereNotNull('quantity')
             ->where('quantity', '>', 0)
-            ->whereHas('variant.product', function ($query): void {
-                $query->where('status_katalog', '!=', 'diarsipkan')
-                    ->where('is_po_open', true);
+            ->whereHas('variant', function ($query): void {
+                $query->where('is_active', true)
+                    ->whereHas('product', function ($productQuery): void {
+                        $productQuery->where('status_katalog', '!=', 'diarsipkan')
+                            ->where('is_po_open', true);
+                    });
             })
             ->orderByRaw('(quantity_terpakai / quantity) DESC')
             ->orderByDesc('quantity_terpakai')
             ->take(6)
             ->get();
-
         // 4. Event Sedang Berlangsung atau Terdekat
         $upcomingEvents = Event::withCount('products')
             ->whereDate('tanggal_berakhir', '>=', now()->toDateString())
