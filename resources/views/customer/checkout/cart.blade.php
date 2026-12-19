@@ -6,7 +6,14 @@
 @section('content')
 @php
     $items = collect($cartItems ?? session('cart', []));
-    $subtotal = $items->sum(fn ($item) => ((float) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1)));
+    $subtotal = (int) $items->sum(fn ($item) => ((int) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1)));
+    $totalBerat = (int) $items->sum(fn ($item) => ((int) ($item['berat_gram'] ?? 0)) * ((int) ($item['qty'] ?? 1)));
+
+    $uniqueEvents = $items->pluck('event_nama')->filter()->unique()->values();
+    $hasGeneral = $items->contains(fn ($item) => empty($item['event_nama']));
+    $isMixedEvents = $uniqueEvents->count() > 1;
+    $isMixedEventAndGeneral = $uniqueEvents->isNotEmpty() && $hasGeneral;
+    $hasMixedCart = $isMixedEvents || $isMixedEventAndGeneral;
 @endphp
 
 <div class="space-y-8">
@@ -19,7 +26,7 @@
             </ol>
         </nav>
         <h1 class="mt-2 font-serif text-3xl font-semibold text-tinta">Keranjang Pre-Order</h1>
-        <p class="mt-1 text-sm text-badan">Pastikan ukuran, warna, dan jumlah pesanan sudah sesuai sebelum melakukan checkout.</p>
+        <p class="mt-1 text-sm text-badan">Pastikan varian, spesifikasi/ukuran, dan jumlah pesanan sudah sesuai sebelum melakukan checkout.</p>
     </div>
 
     @if (session('success'))
@@ -31,6 +38,22 @@
     @if (session('error'))
         <div role="alert" class="border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-950">
             {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($hasMixedCart)
+        <div role="alert" class="border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <p class="font-semibold">Perhatian: Isi keranjang mencampur kategori katalog</p>
+            <p class="mt-1 text-xs leading-relaxed">
+                @if ($isMixedEvents && $hasGeneral)
+                    Keranjang kamu berisi produk dari beberapa event sekaligus ({{ $uniqueEvents->join(', ') }}) dan produk Katalog General.
+                @elseif ($isMixedEvents)
+                    Keranjang kamu berisi produk dari lebih dari satu event ({{ $uniqueEvents->join(', ') }}).
+                @else
+                    Keranjang kamu mencampur produk PO Event ({{ $uniqueEvents->first() }}) dan produk Katalog General.
+                @endif
+                Pengambilan <strong>Ambil di Booth OTS Event</strong> hanya bisa dipilih untuk pesanan dari 1 event yang sama. Jika ingin menggunakan OTS, pisahkan pesanan terlebih dahulu — atau lanjutkan via pengiriman Ekspedisi.
+            </p>
         </div>
     @endif
 
@@ -50,22 +73,28 @@
 
                 @foreach ($items as $key => $item)
                     @php
-                        $itemId = $item['variant_id'] ?? $item['product_variant_id'] ?? $key;
+                        $itemId = $item['detail_id'] ?? $key;
                         $namaProduk = $item['nama_produk'] ?? $item['name'] ?? 'Produk Batik KamaKu';
-                        $warna = $item['warna'] ?? '-';
-                        $ukuran = $item['ukuran'] ?? '-';
-                        $harga = (float) ($item['harga_satuan'] ?? $item['price'] ?? 0);
+                        $varian = $item['nama_varian'] ?? $item['warna'] ?? '-';
+                        $spesifikasi = $item['spesifikasi'] ?? $item['ukuran'] ?? '-';
+                        $harga = (int) ($item['harga_satuan'] ?? $item['price'] ?? 0);
+                        $hargaAsli = (int) ($item['harga_asli'] ?? $harga);
+                        $hasDiscount = $hargaAsli > $harga;
+                        $beratItem = (int) ($item['berat_gram'] ?? 0);
                         $qty = (int) ($item['qty'] ?? 1);
                         $maxQty = (int) ($item['max_qty'] ?? 99);
                         $gambar = $item['gambar'] ?? $item['image'] ?? null;
+                        $gambarUrl = $gambar
+                            ? (str_starts_with($gambar, 'http://') || str_starts_with($gambar, 'https://') ? $gambar : asset('storage/' . ltrim($gambar, '/')))
+                            : null;
                         $eventNama = $item['event_nama'] ?? null;
                     @endphp
 
                     <article class="flex flex-col gap-4 border border-garis bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex gap-4">
                             <div class="h-24 w-20 shrink-0 border border-garis bg-shibori-muda">
-                                @if ($gambar)
-                                    <img src="{{ asset('storage/' . ltrim($gambar, '/')) }}" alt="{{ $namaProduk }}" width="160" height="192" class="h-full w-full object-cover">
+                                @if ($gambarUrl)
+                                    <img src="{{ $gambarUrl }}" alt="{{ $namaProduk }}" width="160" height="192" class="h-full w-full object-cover">
                                 @else
                                     <div class="flex h-full w-full items-center justify-center text-xs text-badan">KamaKu</div>
                                 @endif
@@ -76,10 +105,25 @@
                                     <span class="inline-block border border-shibori bg-shibori-muda px-2 py-0.5 text-[11px] font-medium text-shibori">
                                         PO Event: {{ $eventNama }}
                                     </span>
+                                @else
+                                    <span class="inline-block border border-garis bg-white px-2 py-0.5 text-[11px] font-medium text-badan">
+                                        Katalog General
+                                    </span>
                                 @endif
                                 <h3 class="font-serif text-lg font-semibold leading-snug text-tinta">{{ $namaProduk }}</h3>
-                                <p class="text-xs text-badan">Warna: <span class="text-tinta">{{ $warna }}</span> &middot; Ukuran: <span class="text-tinta">{{ $ukuran }}</span></p>
-                                <p class="pt-1 text-sm font-medium tabular-nums text-tinta">Rp {{ number_format($harga, 0, ',', '.') }}</p>
+                                <p class="text-xs text-badan">
+                                    Varian: <span class="text-tinta">{{ $varian }}</span> &middot;
+                                    Ukuran/Spesifikasi: <span class="text-tinta">{{ $spesifikasi }}</span>
+                                    @if ($beratItem > 0)
+                                        &middot; <span class="tabular-nums">{{ number_format($beratItem * $qty, 0, ',', '.') }} g</span>
+                                    @endif
+                                </p>
+                                <div class="flex flex-wrap items-baseline gap-2 pt-1">
+                                    <p class="text-sm font-medium tabular-nums text-tinta">Rp {{ number_format($harga, 0, ',', '.') }}</p>
+                                    @if ($hasDiscount)
+                                        <p class="text-xs tabular-nums text-badan line-through">Rp {{ number_format($hargaAsli, 0, ',', '.') }}</p>
+                                    @endif
+                                </div>
                             </div>
                         </div>
 
@@ -126,12 +170,20 @@
                         <dd class="font-medium tabular-nums text-tinta">{{ $items->sum(fn ($i) => (int) ($i['qty'] ?? 1)) }} pcs</dd>
                     </div>
                     <div class="flex justify-between gap-3">
+                        <dt class="text-badan">Total Berat</dt>
+                        <dd class="font-medium tabular-nums text-tinta">{{ number_format($totalBerat, 0, ',', '.') }} gram</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
                         <dt class="text-badan">Subtotal Produk</dt>
                         <dd class="font-medium tabular-nums text-tinta">Rp {{ number_format($subtotal, 0, ',', '.') }}</dd>
                     </div>
                     <div class="flex justify-between gap-3">
                         <dt class="text-badan">Ongkos Kirim</dt>
                         <dd class="text-right text-badan">Dihitung saat checkout</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <dt class="text-badan">Biaya Layanan</dt>
+                        <dd class="text-right text-badan">Ditampilkan saat checkout</dd>
                     </div>
                 </dl>
 
