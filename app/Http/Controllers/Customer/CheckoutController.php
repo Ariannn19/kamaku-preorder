@@ -42,13 +42,36 @@ class CheckoutController extends Controller
             ->unique()
             ->values();
 
-        $event = $eventIds->count() === 1
-            ? Event::find($eventIds->first())
-            : Event::whereDate('tanggal_mulai', '<=', now())
-                ->whereDate('tanggal_berakhir', '>=', now())
-                ->first();
+        $hasGeneral = $details->contains(
+            fn (ProductVariantDetail $detail): bool => $detail->variant?->product?->event_id === null
+        );
+        $hasMultipleEvents = $eventIds->count() > 1;
+        $hasMixedEventAndGeneral = $eventIds->isNotEmpty() && $hasGeneral;
+        $hasMixedCart = $hasMultipleEvents || $hasMixedEventAndGeneral;
+        $canUseOts = ! $hasMixedCart;
 
-        $totalBeratGram = $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
+        $eventNames = $eventIds->isNotEmpty()
+            ? Event::whereIn('id', $eventIds)->pluck('nama_event')->values()
+            : collect();
+
+        $event = ($eventIds->count() === 1 && ! $hasGeneral)
+            ? Event::find($eventIds->first())
+            : ($eventIds->isEmpty()
+                ? Event::whereDate('tanggal_mulai', '<=', now())
+                    ->whereDate('tanggal_berakhir', '>=', now())
+                    ->first()
+                : null);
+
+        $subtotal = (int) $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
+            $qty = max(1, (int) ($cartItems[$detail->id]['qty'] ?? 1));
+            $hargaAsli = (int) $detail->harga_asli;
+            $hargaPromo = $detail->harga_promo !== null ? (int) $detail->harga_promo : null;
+            $hargaSatuan = ($hargaPromo !== null && $hargaPromo < $hargaAsli) ? $hargaPromo : $hargaAsli;
+
+            return $hargaSatuan * $qty;
+        });
+
+        $totalBeratGram = (int) $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
             $qty = max(1, (int) ($cartItems[$detail->id]['qty'] ?? 1));
 
             return (int) $detail->berat_gram * $qty;
@@ -56,13 +79,24 @@ class CheckoutController extends Controller
 
         // Nilai awal 0 sampai customer memilih alamat & layanan kurir real-time
         $ongkosKirim = 0;
+        $adminFeeFlat = max(0, (int) config('midtrans.admin_fee_flat', 0));
+        $adminFeePercent = max(0.0, (float) config('midtrans.admin_fee_percent', 0));
 
         return view('customer.checkout.index', compact(
             'cartItems',
             'userAddresses',
             'event',
+            'eventNames',
+            'hasGeneral',
+            'hasMultipleEvents',
+            'hasMixedEventAndGeneral',
+            'hasMixedCart',
+            'canUseOts',
+            'subtotal',
             'ongkosKirim',
-            'totalBeratGram'
+            'totalBeratGram',
+            'adminFeeFlat',
+            'adminFeePercent'
         ));
     }
 
@@ -174,6 +208,7 @@ class CheckoutController extends Controller
                 $totalBeratGram = 0;
                 $preparedItems = [];
                 $eventIds = collect();
+                $hasGeneral = false;
 
                 foreach ($cart as $detailId => $item) {
                     $detail = $lockedDetails->get((int) $detailId);
@@ -203,10 +238,13 @@ class CheckoutController extends Controller
 
                     if ($product->event_id !== null) {
                         $eventIds->push($product->event_id);
+                    } else {
+                        $hasGeneral = true;
                     }
 
                     $hargaAsli = (int) $detail->harga_asli;
-                    $hargaSatuan = (int) ($detail->harga_promo ?? $detail->harga_asli);
+                    $hargaPromo = $detail->harga_promo !== null ? (int) $detail->harga_promo : null;
+                    $hargaSatuan = ($hargaPromo !== null && $hargaPromo < $hargaAsli) ? $hargaPromo : $hargaAsli;
                     $beratGram = (int) $detail->berat_gram;
                     $subtotalItem = $hargaSatuan * $qty;
 
@@ -232,13 +270,17 @@ class CheckoutController extends Controller
                 }
 
                 $uniqueEventIds = $eventIds->unique()->values();
-                if ($metode === 'ots_event' && $uniqueEventIds->count() > 1) {
+                $isMixedCart = $uniqueEventIds->count() > 1 || ($uniqueEventIds->isNotEmpty() && $hasGeneral);
+
+                if ($metode === 'ots_event' && $isMixedCart) {
                     throw ValidationException::withMessages([
-                        'metode_pemenuhan' => 'Item di keranjang berasal dari event yang berbeda. Pisahkan pesanan untuk pengambilan di Booth OTS.',
+                        'metode_pemenuhan' => 'Keranjang mencampur produk beda event atau Event dengan Katalog General. Pisahkan pesanan untuk pengambilan di Booth OTS, atau pilih pengiriman Ekspedisi.',
                     ]);
                 }
 
-                $eventId = $uniqueEventIds->count() === 1 ? $uniqueEventIds->first() : null;
+                $eventId = ($uniqueEventIds->count() === 1 && ! $hasGeneral) ? $uniqueEventIds->first() : null;
+                $biayaAdmin = MidtransService::calculateAdminFee($subtotal + $ongkir);
+                $totalBayar = $subtotal + $ongkir + $biayaAdmin;
 
                 $order = Order::create([
                     'kode_pesanan' => 'KMK-'.now()->format('YmdHis').'-'.random_int(10, 99),
@@ -257,8 +299,8 @@ class CheckoutController extends Controller
                     'estimasi_pengiriman' => $metode === 'ekspedisi' ? $estimasiPengiriman : null,
                     'subtotal' => $subtotal,
                     'ongkos_kirim' => $ongkir,
-                    'biaya_admin_midtrans' => 0,
-                    'total_bayar' => $subtotal + $ongkir,
+                    'biaya_admin_midtrans' => $biayaAdmin,
+                    'total_bayar' => $totalBayar,
                     'payment_status' => 'pending',
                     'payment_expired_at' => now()->addHour(),
                     'order_status' => 'menunggu_pembayaran',
