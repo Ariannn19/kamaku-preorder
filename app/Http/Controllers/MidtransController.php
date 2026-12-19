@@ -3,24 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class MidtransController extends Controller
 {
-    public function notification(Request $request): JsonResponse
+    public function notification(Request $request, MidtransService $midtrans): JsonResponse
     {
-        $payload = $request->all();
+        $orderId = (string) $request->input('order_id', '');
+        $statusCode = (string) $request->input('status_code', '');
+        $grossAmount = (string) $request->input('gross_amount', '');
+        $signature = (string) $request->input('signature_key', '');
+        $serverKey = (string) config('midtrans.server_key', '');
 
-        $orderId     = $payload['order_id'] ?? '';
-        $statusCode  = $payload['status_code'] ?? '';
-        $grossAmount = $payload['gross_amount'] ?? '';
-        $signature   = $payload['signature_key'] ?? '';
+        if ($serverKey === '' || $orderId === '' || $signature === '') {
+            return response()->json(['message' => 'Invalid notification payload'], 403);
+        }
 
         $expectedSignature = hash(
             'sha512',
-            $orderId . $statusCode . $grossAmount . config('midtrans.server_key')
+            $orderId.$statusCode.$grossAmount.$serverKey
         );
 
         if (! hash_equals($expectedSignature, $signature)) {
@@ -33,45 +36,14 @@ class MidtransController extends Controller
             return response()->json(['message' => 'Order not found'], 404);
         }
 
-        $transactionStatus = $payload['transaction_status'] ?? '';
-        $fraudStatus       = $payload['fraud_status'] ?? '';
-
-        DB::transaction(function () use ($order, $transactionStatus, $fraudStatus) {
-            if ($transactionStatus === 'capture') {
-                if ($fraudStatus === 'accept') {
-                    $this->markAsPaid($order);
-                }
-            } elseif ($transactionStatus === 'settlement') {
-                $this->markAsPaid($order);
-            } elseif ($transactionStatus === 'pending') {
-                $order->update([
-                    'payment_status' => 'pending',
-                ]);
-            } elseif ($transactionStatus === 'expire') {
-                $order->update([
-                    'payment_status' => 'expire',
-                    'order_status'   => 'dibatalkan',
-                ]);
-            } elseif (in_array($transactionStatus, ['cancel', 'deny'], true)) {
-                $order->update([
-                    'payment_status' => 'cancel',
-                    'order_status'   => 'dibatalkan',
-                ]);
-            }
-        });
+        $midtrans->applyTransactionUpdate(
+            $order,
+            (string) $request->input('transaction_status', ''),
+            $request->filled('fraud_status') ? (string) $request->input('fraud_status') : null,
+            $request->filled('transaction_id') ? (string) $request->input('transaction_id') : null,
+            $request->filled('payment_type') ? (string) $request->input('payment_type') : null,
+        );
 
         return response()->json(['message' => 'Notification processed']);
-    }
-
-    private function markAsPaid(Order $order): void
-    {
-        if ($order->payment_status === 'settlement') {
-            return;
-        }
-
-        $order->update([
-            'payment_status' => 'settlement',
-            'order_status'   => 'diproduksi',
-        ]);
     }
 }
