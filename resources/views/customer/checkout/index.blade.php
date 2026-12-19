@@ -8,10 +8,17 @@
     $items = collect($cartItems ?? session('cart', []));
     $addresses = collect($userAddresses ?? auth()->user()?->addresses ?? []);
     $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
-    $subtotal = (int) $items->sum(fn ($item) => ((int) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1)));
+    $subtotal = (int) ($subtotal ?? $items->sum(fn ($item) => ((int) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1))));
     $beratTotal = (int) ($totalBeratGram ?? $items->sum(fn ($item) => ((int) ($item['berat_gram'] ?? 0)) * ((int) ($item['qty'] ?? 1))));
     $activeEvent = $event ?? null;
-    $initialMetode = old('metode_pemenuhan', 'ekspedisi');
+    $adminFeeFlat = max(0, (int) ($adminFeeFlat ?? config('midtrans.admin_fee_flat', 0)));
+    $adminFeePercent = max(0.0, (float) ($adminFeePercent ?? config('midtrans.admin_fee_percent', 0)));
+    $hasMultipleEvents = (bool) ($hasMultipleEvents ?? false);
+    $hasMixedEventAndGeneral = (bool) ($hasMixedEventAndGeneral ?? false);
+    $hasMixedCart = (bool) ($hasMixedCart ?? ($hasMultipleEvents || $hasMixedEventAndGeneral));
+    $canUseOts = (bool) ($canUseOts ?? ! $hasMixedCart);
+    $eventNames = collect($eventNames ?? []);
+    $initialMetode = $canUseOts ? old('metode_pemenuhan', 'ekspedisi') : 'ekspedisi';
     $selectedAddressId = (string) old('user_address_id', $defaultAddress?->id);
 @endphp
 
@@ -27,7 +34,7 @@
             </ol>
         </nav>
         <h1 class="mt-2 font-serif text-3xl font-semibold text-tinta">Checkout Pre-Order</h1>
-        <p class="mt-1 text-sm text-badan">Pilih metode pengambilan barang, tentukan layanan kurir, lalu lanjutkan ke pembayaran.</p>
+        <p class="mt-1 text-sm text-badan">Pilih metode pengambilan barang, tentukan layanan kurir, lalu tinjau biaya layanan sebelum pembayaran.</p>
     </div>
 
     @if ($errors->any())
@@ -44,6 +51,22 @@
     @if (session('success'))
         <div role="status" class="border border-emerald-800 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
             {{ session('success') }}
+        </div>
+    @endif
+
+    @if ($hasMixedCart)
+        <div role="alert" class="border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <p class="font-semibold">Perhatian: Isi keranjang mencampur kategori katalog</p>
+            <p class="mt-1 text-xs leading-relaxed">
+                @if ($hasMultipleEvents && $hasMixedEventAndGeneral)
+                    Keranjang kamu berisi produk dari beberapa event ({{ $eventNames->join(', ') }}) sekaligus produk Katalog General.
+                @elseif ($hasMultipleEvents)
+                    Keranjang kamu berisi produk dari lebih dari satu event ({{ $eventNames->join(', ') }}).
+                @else
+                    Keranjang kamu mencampur produk PO Event ({{ $eventNames->first() }}) dan produk Katalog General.
+                @endif
+                Metode <strong>Ambil di Booth OTS Event</strong> dinonaktifkan sementara — silakan lanjutkan via pengiriman Ekspedisi, atau kembali ke keranjang untuk memisahkan pesanan.
+            </p>
         </div>
     @endif
 
@@ -73,11 +96,13 @@
                             </span>
                         </label>
 
-                        <label class="flex cursor-pointer items-start gap-3 border border-garis p-4 has-[:checked]:border-shibori has-[:checked]:bg-shibori-muda has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-shibori">
-                            <input type="radio" name="metode_pemenuhan" value="ots_event" class="mt-1 h-4 w-4 accent-shibori" {{ $initialMetode === 'ots_event' ? 'checked' : '' }}>
+                        <label class="flex items-start gap-3 border border-garis p-4 {{ $canUseOts ? 'cursor-pointer has-[:checked]:border-shibori has-[:checked]:bg-shibori-muda has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-shibori' : 'cursor-not-allowed bg-slate-100 opacity-70' }}">
+                            <input type="radio" name="metode_pemenuhan" value="ots_event" class="mt-1 h-4 w-4 accent-shibori" {{ $initialMetode === 'ots_event' ? 'checked' : '' }} {{ $canUseOts ? '' : 'disabled' }}>
                             <span class="text-sm">
                                 <strong class="block font-medium text-tinta">Ambil di Booth OTS Event</strong>
-                                <span class="mt-0.5 block text-xs text-badan">Bebas ongkos kirim. Ambil langsung di booth KamaKu saat event berlangsung.</span>
+                                <span class="mt-0.5 block text-xs text-badan">
+                                    {{ $canUseOts ? 'Bebas ongkos kirim. Ambil langsung di booth KamaKu saat event berlangsung.' : 'Tidak tersedia karena isi keranjang mencampur beda event / Event + General.' }}
+                                </span>
                             </span>
                         </label>
                     </fieldset>
@@ -194,8 +219,8 @@
                     <div class="mt-4 space-y-2 border border-garis bg-shibori-muda p-4 text-sm text-tinta">
                         @if ($activeEvent)
                             <p><strong class="text-tinta">Event:</strong> {{ $activeEvent->nama_event }}</p>
-                            <p><strong class="text-tinta">Lokasi Booth:</strong> {{ $activeEvent->lokasi_booth ?? 'Booth Official KamaKu' }}</p>
-                            <p><strong class="text-tinta">Periode Event:</strong> {{ $activeEvent->tanggal_mulai }} s/d {{ $activeEvent->tanggal_selesai }}</p>
+                            <p><strong class="text-tinta">Lokasi Booth:</strong> {{ $activeEvent->lokasi_booth_ots ?? $activeEvent->lokasi_booth ?? 'Booth Official KamaKu' }}</p>
+                            <p><strong class="text-tinta">Periode Event:</strong> {{ $activeEvent->tanggal_mulai }} s/d {{ $activeEvent->tanggal_berakhir ?? $activeEvent->tanggal_selesai }}</p>
                         @else
                             <p class="font-medium text-tinta">Pengambilan Langsung di Booth Official KamaKu</p>
                             <p class="text-xs text-badan">Tunjukkan kode pesanan (invoice) dan identitas pemesan kepada petugas booth saat pengambilan berlangsung. Biaya ongkos kirim Rp 0.</p>
@@ -218,11 +243,18 @@
                         $spesifikasi = $item['spesifikasi'] ?? $item['ukuran'] ?? '-';
                         $qty = (int) ($item['qty'] ?? 1);
                         $harga = (int) ($item['harga_satuan'] ?? $item['price'] ?? 0);
+                        $hargaAsli = (int) ($item['harga_asli'] ?? $harga);
+                        $hasItemDiscount = $hargaAsli > $harga;
                     @endphp
                     <li class="py-3 first:pt-0">
                         <div class="flex justify-between gap-3">
                             <span class="font-medium text-tinta">{{ $nama }} <span class="whitespace-nowrap text-badan">&times; {{ $qty }}</span></span>
-                            <span class="shrink-0 tabular-nums text-tinta">Rp {{ number_format($harga * $qty, 0, ',', '.') }}</span>
+                            <span class="shrink-0 text-right">
+                                <span class="block tabular-nums text-tinta">Rp {{ number_format($harga * $qty, 0, ',', '.') }}</span>
+                                @if ($hasItemDiscount)
+                                    <span class="block text-xs tabular-nums text-badan line-through">Rp {{ number_format($hargaAsli * $qty, 0, ',', '.') }}</span>
+                                @endif
+                            </span>
                         </div>
                         <p class="mt-0.5 text-xs text-badan">{{ $varian }} / {{ $spesifikasi }}</p>
                     </li>
@@ -247,6 +279,18 @@
                     </dt>
                     <dd id="summary-ongkir" class="font-medium tabular-nums text-tinta">{{ $initialMetode === 'ots_event' ? 'Rp 0' : '—' }}</dd>
                 </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-badan">
+                        Biaya Layanan Pembayaran
+                        <span class="block text-xs font-normal text-badan">Biaya admin Midtrans</span>
+                    </dt>
+                    <dd id="summary-admin-fee"
+                        data-flat="{{ $adminFeeFlat }}"
+                        data-percent="{{ $adminFeePercent }}"
+                        class="font-medium tabular-nums text-tinta">
+                        —
+                    </dd>
+                </div>
             </dl>
 
             <div class="mt-4 flex items-baseline justify-between gap-3 border border-garis bg-shibori-muda px-4 py-3">
@@ -261,7 +305,7 @@
                 Buat Pesanan &amp; Lanjut Bayar
             </button>
             <p id="summary-note" class="mt-3 text-xs leading-relaxed text-badan">
-                Batas waktu pembayaran adalah <strong>1 jam</strong> setelah pesanan dibuat melalui Midtrans Snap.
+                Batas waktu pembayaran adalah <strong>1 jam</strong> setelah pesanan dibuat melalui Midtrans Snap. Total bayar sudah termasuk biaya layanan pembayaran.
             </p>
         </aside>
     </div>
@@ -289,6 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtotalEl = document.getElementById('summary-subtotal');
     const ongkirEl = document.getElementById('summary-ongkir');
     const courierLabelEl = document.getElementById('summary-courier-label');
+    const adminFeeEl = document.getElementById('summary-admin-fee');
     const totalEl = document.getElementById('summary-total');
     const submitBtn = document.getElementById('btn-submit-checkout');
 
@@ -299,6 +344,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const endpoint = shippingSection.dataset.costEndpoint;
     const weightGram = Number(shippingSection.dataset.weight || 0);
     const subtotal = Number(subtotalEl?.dataset.value || 0);
+    const adminFeeFlat = Math.max(0, Number(adminFeeEl?.dataset.flat || 0));
+    const adminFeePercent = Math.max(0, Number(adminFeeEl?.dataset.percent || 0));
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
         || form.querySelector('input[name="_token"]')?.value
         || '';
@@ -313,6 +360,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedOption = null;
 
     const formatRupiah = (angka) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(Number(angka) || 0));
+
+    function calcAdminFee(baseAmount) {
+        if (baseAmount <= 0) return 0;
+        const percentFee = adminFeePercent > 0 ? Math.ceil(baseAmount * (adminFeePercent / 100)) : 0;
+        return adminFeeFlat + percentFee;
+    }
 
     function formatEtd(etd) {
         if (!etd) return 'Estimasi menyusul';
@@ -347,9 +400,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const metode = getSelectedMetode();
 
         if (metode === 'ots_event') {
+            const adminFee = calcAdminFee(subtotal);
             if (ongkirEl) ongkirEl.textContent = formatRupiah(0);
             if (courierLabelEl) courierLabelEl.textContent = 'Ambil di Booth OTS';
-            if (totalEl) totalEl.textContent = formatRupiah(subtotal);
+            if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
+            if (totalEl) totalEl.textContent = formatRupiah(subtotal + adminFee);
             if (kurirInput) kurirInput.value = '';
             if (layananInput) layananInput.value = '';
             submitBtn.disabled = false;
@@ -357,17 +412,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (selectedOption && !isLoading) {
+            const ongkirCost = Number(selectedOption.cost || 0);
+            const baseAmount = subtotal + ongkirCost;
+            const adminFee = calcAdminFee(baseAmount);
+
             if (kurirInput) kurirInput.value = selectedOption.code;
             if (layananInput) layananInput.value = selectedOption.service;
-            if (ongkirEl) ongkirEl.textContent = formatRupiah(selectedOption.cost);
+            if (ongkirEl) ongkirEl.textContent = formatRupiah(ongkirCost);
             if (courierLabelEl) courierLabelEl.textContent = `${selectedOption.code} - ${selectedOption.service}`;
-            if (totalEl) totalEl.textContent = formatRupiah(subtotal + Number(selectedOption.cost));
+            if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
+            if (totalEl) totalEl.textContent = formatRupiah(baseAmount + adminFee);
             submitBtn.disabled = false;
         } else {
             if (kurirInput) kurirInput.value = '';
             if (layananInput) layananInput.value = '';
             if (ongkirEl) ongkirEl.textContent = isLoading ? 'Menghitung...' : '—';
             if (courierLabelEl) courierLabelEl.textContent = isLoading ? '' : 'Pilih layanan kurir';
+            if (adminFeeEl) adminFeeEl.textContent = isLoading ? 'Menghitung...' : '—';
             if (totalEl) totalEl.textContent = formatRupiah(subtotal);
             submitBtn.disabled = true;
         }
