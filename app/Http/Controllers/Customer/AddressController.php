@@ -128,16 +128,25 @@ class AddressController extends Controller
 
     private function validateAddress(Request $request): array
     {
-        return $request->validate([
+        $validated = $request->validate([
             'label_alamat' => ['required', 'string', 'max:50'],
             'nama_penerima' => ['required', 'string', 'max:255'],
             'no_telepon' => ['required', 'string', 'max:20'],
+            'rajaongkir_destination_id' => ['required', 'integer', 'min:1'],
             'kode_pos' => ['required', 'string', 'max:10'],
             'provinsi' => ['required', 'string', 'max:255'],
             'kota_kabupaten' => ['required', 'string', 'max:255'],
             'kecamatan' => ['required', 'string', 'max:255'],
             'kelurahan_desa' => ['required', 'string', 'max:255'],
             'alamat_rincian' => ['required', 'string'],
+        ], [
+            'rajaongkir_destination_id.required' => 'Pilih kelurahan atau kode pos dari daftar saran RajaOngkir agar ongkos kirim dapat dihitung otomatis.',
+            'rajaongkir_destination_id.integer' => 'ID wilayah tujuan RajaOngkir tidak valid. Silakan pilih ulang dari daftar saran.',
+            'rajaongkir_destination_id.min' => 'ID wilayah tujuan RajaOngkir tidak valid. Silakan pilih ulang dari daftar saran.',
         ]);
+
+        $validated['rajaongkir_destination_id'] = (int) $validated['rajaongkir_destination_id'];
+
+        return $validated;
     }
 }
