@@ -1,5 +1,5 @@
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { laravelPath } from "@/lib/home";
 import type { HomeProduct } from "@/types/home";
 
 const PO_STEPS = [
@@ -42,12 +42,12 @@ export function CategoryStrip({ products }: { products: HomeProduct[] }) {
       <ul className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-2 sm:px-6 lg:px-8">
         {Array.from(kategori.entries()).map(([slug, nama]) => (
           <li key={slug}>
-            <a
-              href={laravelPath(`/products?kategori=${encodeURIComponent(slug)}`)}
+            <Link
+              href={`/products?kategori=${encodeURIComponent(slug)}`}
               className="inline-flex min-h-11 items-center text-base text-white underline-offset-4 hover:underline focus-visible:outline-white"
             >
               {nama}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -123,21 +123,21 @@ export function BrandStatement() {
             disabilitas, termasuk Down Syndrome.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a
-              href={laravelPath("/products")}
+            <Link
+              href="/products"
               className={buttonVariants({ variant: "inverse", size: "lg" })}
             >
               Lihat Katalog PO
-            </a>
-            <a
-              href={laravelPath("/products?tipe=event")}
+            </Link>
+            <Link
+              href="/products?tipe=event"
               className={buttonVariants({
                 variant: "inverseOutline",
                 size: "lg",
               })}
             >
               Edisi Event
-            </a>
+            </Link>
           </div>
         </div>
       </div>

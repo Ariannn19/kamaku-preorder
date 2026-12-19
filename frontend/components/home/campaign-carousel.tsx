@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatRentangTanggal, laravelPath } from "@/lib/home";
+import { formatRentangTanggal } from "@/lib/home";
 import { cn } from "@/lib/utils";
 import type { HomeBanner } from "@/types/home";
 
@@ -41,7 +42,7 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
       "Siluet harian bernuansa biru shibori yang diproduksi berkala melalui sistem pre-order agar kualitas tiap lembar terjaga.",
     meta: "Pre-Order Reguler",
     ctaLabel: "Lihat Koleksi",
-    ctaHref: laravelPath("/products?tipe=general"),
+    ctaHref: "/products?tipe=general",
     // Isi dengan path lokal setelah foto tersedia, mis. "/images/shibori-collection.jpg"
     imageUrl: null,
     imageAlt: "Koleksi shibori reguler KamaKu",
@@ -54,7 +55,7 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
       "Dirilis mengikuti jadwal acara pilihan, lengkap dengan opsi pengambilan langsung di booth OTS selama event berlangsung.",
     meta: "Ikuti Jadwal Event",
     ctaLabel: "Lihat Edisi Event",
-    ctaHref: laravelPath("/products?tipe=event"),
+    ctaHref: "/products?tipe=event",
     imageUrl: null,
     imageAlt: "Koleksi edisi event dan booth OTS KamaKu",
   },
@@ -76,7 +77,7 @@ function bannerToSlide(banner: HomeBanner): CampaignSlide {
       "Lihat koleksi khusus event dan jadwal pre-order atau booth OTS yang sedang berjalan.",
     meta: metaParts.length > 0 ? metaParts.join(" · ") : null,
     ctaLabel: "Lihat Edisi Event",
-    ctaHref: laravelPath("/products?tipe=event"),
+    ctaHref: "/products?tipe=event",
     imageUrl: banner.banner_url,
     imageAlt: `Banner ${banner.nama_event}`,
   };
@@ -235,16 +236,29 @@ export function CampaignCarousel({ banners = [] }: CampaignCarouselProps) {
                       </p>
                     )}
 
-                    <a
-                      href={slide.ctaHref}
-                      className={cn(
-                        buttonVariants({ variant: "inverse" }),
-                        "w-full sm:w-auto"
-                      )}
-                    >
-                      <span>{slide.ctaLabel}</span>
-                      <ArrowRight className="size-4" />
-                    </a>
+                    {slide.ctaHref.startsWith("/") ? (
+                      <Link
+                        href={slide.ctaHref}
+                        className={cn(
+                          buttonVariants({ variant: "inverse" }),
+                          "w-full sm:w-auto"
+                        )}
+                      >
+                        <span>{slide.ctaLabel}</span>
+                        <ArrowRight className="size-4" />
+                      </Link>
+                    ) : (
+                      <a
+                        href={slide.ctaHref}
+                        className={cn(
+                          buttonVariants({ variant: "inverse" }),
+                          "w-full sm:w-auto"
+                        )}
+                      >
+                        <span>{slide.ctaLabel}</span>
+                        <ArrowRight className="size-4" />
+                      </a>
+                    )}
                   </div>
                 </div>
 

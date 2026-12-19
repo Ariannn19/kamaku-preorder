@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import {
   getHargaInfo,
@@ -87,18 +88,15 @@ export function HeroBanner({ banner = null, products = [] }: HeroBannerProps) {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href={laravelPath("/products")}
-                className={buttonVariants({ size: "lg" })}
-              >
+              <Link href="/products" className={buttonVariants({ size: "lg" })}>
                 Lihat Katalog PO
-              </a>
-              <a
-                href={laravelPath("/products?tipe=event")}
+              </Link>
+              <Link
+                href="/products?tipe=event"
                 className={buttonVariants({ variant: "outline", size: "lg" })}
               >
                 Edisi Event
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -161,18 +159,21 @@ export function HeroBanner({ banner = null, products = [] }: HeroBannerProps) {
                 </p>
               )}
               {jadwal && <p className="text-sm text-badan">{jadwal}</p>}
-              <a
-                href={
-                  spotlight.po_status === "open"
-                    ? laravelPath(`/products/${spotlight.id}`)
-                    : laravelPath("/products")
-                }
-                className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
-              >
-                {spotlight.po_status === "open"
-                  ? "Lihat dan Pesan"
-                  : "Lihat Katalog"}
-              </a>
+              {spotlight.po_status === "open" ? (
+                <a
+                  href={laravelPath(`/products/${spotlight.id}`)}
+                  className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
+                >
+                  Lihat dan Pesan
+                </a>
+              ) : (
+                <Link
+                  href="/products"
+                  className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
+                >
+                  Lihat Katalog
+                </Link>
+              )}
             </article>
           )}
         </div>

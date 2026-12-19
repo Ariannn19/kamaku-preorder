@@ -1,9 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { ProductCard } from "@/components/home/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { laravelPath } from "@/lib/home";
 import type { HomeProduct } from "@/types/home";
 
 interface FeaturedProductsSectionProps {
@@ -24,12 +24,12 @@ function ProductGrid({
         <p className="mt-1 max-w-prose text-sm text-badan">
           Jelajahi katalog lengkap untuk melihat seluruh koleksi dan jadwal PO.
         </p>
-        <a
-          href={laravelPath("/products")}
+        <Link
+          href="/products"
           className={buttonVariants({ variant: "outline", className: "mt-5" })}
         >
           Buka Katalog Lengkap
-        </a>
+        </Link>
       </div>
     );
   }
@@ -109,12 +109,12 @@ export function FeaturedProductsSection({
       </TabsContent>
 
       <div className="mt-12 border-t border-garis pt-8">
-        <a
-          href={laravelPath("/products")}
+        <Link
+          href="/products"
           className={buttonVariants({ variant: "outline", size: "lg" })}
         >
           Buka Katalog Lengkap
-        </a>
+        </Link>
       </div>
     </Tabs>
   );

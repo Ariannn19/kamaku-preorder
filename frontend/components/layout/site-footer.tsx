@@ -1,7 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Separator } from "@/components/ui/separator";
-import { laravelPath } from "@/lib/home";
 
 async function CopyrightYear() {
   await connection();
@@ -119,9 +119,9 @@ export function SiteFooter() {
               Tanggal buka dan tutup PO tertera pada setiap produk. Produk event
               mengikuti jadwal event.
             </p>
-            <a href={laravelPath("/products")} className={kelasTautan}>
+            <Link href="/products" className={kelasTautan}>
               Lihat jadwal di katalog
-            </a>
+            </Link>
           </section>
         </div>
 
