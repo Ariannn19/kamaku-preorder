@@ -55,9 +55,22 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class);
     }
 
+    public function activeVariants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)
+            ->where('product_variants.is_active', true);
+    }
+
     public function variantDetails(): HasManyThrough
     {
         return $this->hasManyThrough(ProductVariantDetail::class, ProductVariant::class);
+    }
+
+    public function activeVariantDetails(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProductVariantDetail::class, ProductVariant::class)
+            ->where('product_variants.is_active', true)
+            ->where('product_variant_details.is_active', true);
     }
 
     public function orderItems(): HasMany
@@ -119,13 +132,37 @@ class Product extends Model
             return 'coming_soon';
         }
 
-        $details = $this->relationLoaded('variantDetails')
-            ? $this->variantDetails
-            : ($this->relationLoaded('variants')
-                ? $this->variants->flatMap(fn (ProductVariant $variant) => $variant->details)
-                : $this->variantDetails()->get());
+        if ($this->relationLoaded('activeVariantDetails')) {
+            $details = $this->activeVariantDetails;
+            $hasAnyDetail = $details->isNotEmpty() || $this->variantDetails()->exists();
+        } elseif ($this->relationLoaded('activeVariants')) {
+            $details = $this->activeVariants->flatMap(
+                fn (ProductVariant $variant) => ($variant->relationLoaded('activeDetails')
+                    ? $variant->activeDetails
+                    : $variant->details
+                )->where('is_active', true)
+            );
+            $hasAnyDetail = $details->isNotEmpty() || $this->variantDetails()->exists();
+        } elseif ($this->relationLoaded('variants')) {
+            $hasAnyDetail = $this->variants->contains(
+                fn (ProductVariant $variant) => $variant->details->isNotEmpty()
+            );
+            $details = $this->variants
+                ->where('is_active', true)
+                ->flatMap(fn (ProductVariant $variant) => $variant->details->where('is_active', true));
+        } elseif ($this->relationLoaded('variantDetails')) {
+            $hasAnyDetail = $this->variantDetails->isNotEmpty();
+            $details = $hasAnyDetail
+                ? $this->activeVariantDetails()->get()
+                : collect();
+        } else {
+            $hasAnyDetail = $this->variantDetails()->exists();
+            $details = $hasAnyDetail
+                ? $this->activeVariantDetails()->get()
+                : collect();
+        }
 
-        if ($details->isNotEmpty() && ! $details->contains(fn (ProductVariantDetail $detail) => $detail->is_available)) {
+        if ($hasAnyDetail && ! $details->contains(fn (ProductVariantDetail $detail) => $detail->is_available)) {
             return 'closed';
         }
 
