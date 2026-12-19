@@ -49,17 +49,19 @@ class DashboardController extends Controller
         $currentMonthLabel = $namaBulan[$now->month].' '.$now->year;
         $startOfCurrentMonth = $now->copy()->startOfMonth();
         $endOfCurrentMonth = $now->copy()->endOfMonth();
+        $startBound = $startOfCurrentMonth->toDateTimeString();
+        $endBound = $endOfCurrentMonth->toDateTimeString();
 
-        // 1. KPI Utama Bulan Berjalan (khusus transaksi terbayar / settlement)
         $currentMonthAgg = Order::query()
             ->where('payment_status', 'settlement')
             ->where('order_status', '!=', 'dibatalkan')
-            ->whereBetween('created_at', [$startOfCurrentMonth, $endOfCurrentMonth])
+            ->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$startBound, $endBound])
             ->selectRaw('
                 COUNT(*) as total_orders,
                 COALESCE(SUM(subtotal), 0) as penjualan_produk,
                 COALESCE(SUM(ongkos_kirim), 0) as total_ongkir,
-                COALESCE(SUM(total_bayar), 0) as total_omzet
+                COALESCE(SUM(biaya_admin_midtrans), 0) as total_biaya_admin,
+                COALESCE(SUM(total_bayar), 0) as total_pembayaran
             ')
             ->first();
 
@@ -67,37 +69,36 @@ class DashboardController extends Controller
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->where('orders.payment_status', 'settlement')
             ->where('orders.order_status', '!=', 'dibatalkan')
-            ->whereBetween('orders.created_at', [$startOfCurrentMonth, $endOfCurrentMonth])
+            ->whereRaw('COALESCE(orders.paid_at, orders.created_at) BETWEEN ? AND ?', [$startBound, $endBound])
             ->sum('order_items.qty');
 
         $totalPesananBulanIni = (int) ($currentMonthAgg->total_orders ?? 0);
-        $totalOmzetBulanIni = (float) ($currentMonthAgg->total_omzet ?? 0);
+        $penjualanProdukBulanIni = (int) ($currentMonthAgg->penjualan_produk ?? 0);
 
         $monthlySummary = [
             'month_label' => $currentMonthLabel,
             'date_from' => $startOfCurrentMonth->toDateString(),
             'date_to' => $endOfCurrentMonth->toDateString(),
-            'total_omzet' => $totalOmzetBulanIni,
-            'penjualan_produk' => (float) ($currentMonthAgg->penjualan_produk ?? 0),
-            'total_ongkir' => (float) ($currentMonthAgg->total_ongkir ?? 0),
+            'penjualan_produk' => $penjualanProdukBulanIni,
+            'total_ongkir' => (int) ($currentMonthAgg->total_ongkir ?? 0),
+            'total_biaya_admin' => (int) ($currentMonthAgg->total_biaya_admin ?? 0),
+            'total_pembayaran' => (int) ($currentMonthAgg->total_pembayaran ?? 0),
             'total_pesanan' => $totalPesananBulanIni,
             'total_unit' => $currentMonthUnit,
-            'rata_rata_pesanan' => $totalPesananBulanIni > 0 ? $totalOmzetBulanIni / $totalPesananBulanIni : 0.0,
+            'rata_rata_omzet' => $totalPesananBulanIni > 0 ? $penjualanProdukBulanIni / $totalPesananBulanIni : 0.0,
         ];
 
-        // 2. Data Tren Omzet (Harian Bulan Berjalan & Bulanan 12 Bulan Terakhir)
         $startMonth = $now->copy()->subMonths(11)->startOfMonth();
 
         $paidOrdersPeriod = Order::query()
             ->where('payment_status', 'settlement')
             ->where('order_status', '!=', 'dibatalkan')
-            ->where('created_at', '>=', $startMonth)
-            ->get(['created_at', 'subtotal', 'ongkos_kirim', 'total_bayar']);
+            ->whereRaw('COALESCE(paid_at, created_at) >= ?', [$startMonth->toDateTimeString()])
+            ->get(['paid_at', 'created_at', 'subtotal', 'ongkos_kirim', 'biaya_admin_midtrans', 'total_bayar']);
 
-        // 2a. Tren Harian (tanggal 1 s.d. hari ini di bulan berjalan)
         $groupedByDate = $paidOrdersPeriod
-            ->filter(fn (Order $order) => $order->created_at >= $startOfCurrentMonth)
-            ->groupBy(fn (Order $order) => $order->created_at->format('Y-m-d'));
+            ->filter(fn (Order $order) => ($order->paid_at ?? $order->created_at) >= $startOfCurrentMonth)
+            ->groupBy(fn (Order $order) => ($order->paid_at ?? $order->created_at)->format('Y-m-d'));
 
         $dailyRevenues = collect();
         for ($day = 1; $day <= $now->day; $day++) {
@@ -109,15 +110,15 @@ class DashboardController extends Controller
                 'date' => $dateKey,
                 'label' => sprintf('%02d %s %d', $day, $namaBulanSingkat[$cursorDate->month], $cursorDate->year),
                 'total_orders' => $ordersInDay->count(),
-                'penjualan_produk' => (float) $ordersInDay->sum('subtotal'),
-                'total_ongkir' => (float) $ordersInDay->sum('ongkos_kirim'),
-                'total_omzet' => (float) $ordersInDay->sum('total_bayar'),
+                'penjualan_produk' => (int) $ordersInDay->sum('subtotal'),
+                'total_ongkir' => (int) $ordersInDay->sum('ongkos_kirim'),
+                'total_biaya_admin' => (int) $ordersInDay->sum('biaya_admin_midtrans'),
+                'total_pembayaran' => (int) $ordersInDay->sum('total_bayar'),
             ]);
         }
 
-        // 2b. Tren Bulanan (12 bulan terakhir)
         $groupedByMonth = $paidOrdersPeriod->groupBy(
-            fn (Order $order) => $order->created_at->format('Y-m')
+            fn (Order $order) => ($order->paid_at ?? $order->created_at)->format('Y-m')
         );
 
         $monthlyRevenues = collect();
@@ -132,13 +133,13 @@ class DashboardController extends Controller
                 'date_from' => $cursor->copy()->startOfMonth()->toDateString(),
                 'date_to' => $cursor->copy()->endOfMonth()->toDateString(),
                 'total_orders' => $ordersInMonth->count(),
-                'penjualan_produk' => (float) $ordersInMonth->sum('subtotal'),
-                'total_ongkir' => (float) $ordersInMonth->sum('ongkos_kirim'),
-                'total_omzet' => (float) $ordersInMonth->sum('total_bayar'),
+                'penjualan_produk' => (int) $ordersInMonth->sum('subtotal'),
+                'total_ongkir' => (int) $ordersInMonth->sum('ongkos_kirim'),
+                'total_biaya_admin' => (int) $ordersInMonth->sum('biaya_admin_midtrans'),
+                'total_pembayaran' => (int) $ordersInMonth->sum('total_bayar'),
             ]);
         }
 
-        // 3. Performa Penjualan per Event & PO General
         $eventOrderStats = Order::query()
             ->where('payment_status', 'settlement')
             ->where('order_status', '!=', 'dibatalkan')
@@ -146,7 +147,8 @@ class DashboardController extends Controller
                 'event_id',
                 DB::raw('COUNT(*) as total_orders'),
                 DB::raw('COALESCE(SUM(subtotal), 0) as penjualan_produk'),
-                DB::raw('COALESCE(SUM(total_bayar), 0) as total_omzet')
+                DB::raw('COALESCE(SUM(biaya_admin_midtrans), 0) as total_biaya_admin'),
+                DB::raw('COALESCE(SUM(total_bayar), 0) as total_pembayaran')
             )
             ->groupBy('event_id')
             ->get()
@@ -165,32 +167,35 @@ class DashboardController extends Controller
             [
                 'filter_key' => 'non_event',
                 'nama_event' => 'PO General (Non-Event)',
+                'is_archived' => false,
                 'lokasi_booth_ots' => '-',
                 'total_orders' => (int) ($eventOrderStats->get('non_event')->total_orders ?? 0),
                 'total_qty' => (int) ($eventUnitStats->get('non_event')->total_qty ?? 0),
-                'penjualan_produk' => (float) ($eventOrderStats->get('non_event')->penjualan_produk ?? 0),
-                'total_omzet' => (float) ($eventOrderStats->get('non_event')->total_omzet ?? 0),
+                'penjualan_produk' => (int) ($eventOrderStats->get('non_event')->penjualan_produk ?? 0),
+                'total_biaya_admin' => (int) ($eventOrderStats->get('non_event')->total_biaya_admin ?? 0),
+                'total_pembayaran' => (int) ($eventOrderStats->get('non_event')->total_pembayaran ?? 0),
             ],
         ]);
 
-        $events = Event::query()
+        $events = Event::withTrashed()
             ->orderByDesc('tanggal_mulai')
-            ->get(['id', 'nama_event', 'lokasi_booth_ots']);
+            ->get(['id', 'nama_event', 'lokasi_booth_ots', 'deleted_at']);
 
         foreach ($events as $event) {
             $key = (string) $event->id;
             $eventSummaries->push([
                 'filter_key' => $key,
                 'nama_event' => $event->nama_event,
+                'is_archived' => $event->trashed(),
                 'lokasi_booth_ots' => $event->lokasi_booth_ots ?: '-',
                 'total_orders' => (int) ($eventOrderStats->get($key)->total_orders ?? 0),
                 'total_qty' => (int) ($eventUnitStats->get($key)->total_qty ?? 0),
-                'penjualan_produk' => (float) ($eventOrderStats->get($key)->penjualan_produk ?? 0),
-                'total_omzet' => (float) ($eventOrderStats->get($key)->total_omzet ?? 0),
+                'penjualan_produk' => (int) ($eventOrderStats->get($key)->penjualan_produk ?? 0),
+                'total_biaya_admin' => (int) ($eventOrderStats->get($key)->total_biaya_admin ?? 0),
+                'total_pembayaran' => (int) ($eventOrderStats->get($key)->total_pembayaran ?? 0),
             ]);
         }
 
-        // 4a. Top 5 Produk Terlaris (khusus pesanan terbayar)
         $topProducts = DB::table('order_items')
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->where('orders.payment_status', 'settlement')
@@ -207,10 +212,8 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // 4b. Penjualan per Kategori Produk (khusus pesanan terbayar)
         $categoryStats = DB::table('category_product')
-            ->join('product_variants', 'category_product.product_id', '=', 'product_variants.product_id')
-            ->join('order_items', 'product_variants.id', '=', 'order_items.product_variant_id')
+            ->join('order_items', 'category_product.product_id', '=', 'order_items.product_id')
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->where('orders.payment_status', 'settlement')
             ->where('orders.order_status', '!=', 'dibatalkan')
@@ -235,13 +238,12 @@ class DashboardController extends Controller
                     'nama_kategori' => $category->nama_kategori,
                     'total_orders' => (int) ($stat->total_orders ?? 0),
                     'total_qty' => (int) ($stat->total_qty ?? 0),
-                    'total_penjualan' => (float) ($stat->total_penjualan ?? 0),
+                    'total_penjualan' => (int) ($stat->total_penjualan ?? 0),
                 ];
             })
             ->sortByDesc('total_penjualan')
             ->values();
 
-        // 5. Porsi Kanal Pemenuhan (Ekspedisi vs Ambil di Booth OTS Event)
         $channelRaw = Order::query()
             ->where('payment_status', 'settlement')
             ->where('order_status', '!=', 'dibatalkan')
@@ -249,7 +251,8 @@ class DashboardController extends Controller
                 'metode_pemenuhan',
                 DB::raw('COUNT(*) as total_orders'),
                 DB::raw('COALESCE(SUM(subtotal), 0) as penjualan_produk'),
-                DB::raw('COALESCE(SUM(total_bayar), 0) as total_omzet')
+                DB::raw('COALESCE(SUM(biaya_admin_midtrans), 0) as total_biaya_admin'),
+                DB::raw('COALESCE(SUM(total_bayar), 0) as total_pembayaran')
             )
             ->groupBy('metode_pemenuhan')
             ->get()
@@ -265,16 +268,18 @@ class DashboardController extends Controller
                 'label' => 'Kirim Ekspedisi',
                 'total_orders' => $ekspedisiOrders,
                 'percentage' => $totalChannelOrders > 0 ? round(($ekspedisiOrders / $totalChannelOrders) * 100, 1) : 0.0,
-                'penjualan_produk' => (float) ($channelRaw->get('ekspedisi')->penjualan_produk ?? 0),
-                'total_omzet' => (float) ($channelRaw->get('ekspedisi')->total_omzet ?? 0),
+                'penjualan_produk' => (int) ($channelRaw->get('ekspedisi')->penjualan_produk ?? 0),
+                'total_biaya_admin' => (int) ($channelRaw->get('ekspedisi')->total_biaya_admin ?? 0),
+                'total_pembayaran' => (int) ($channelRaw->get('ekspedisi')->total_pembayaran ?? 0),
             ],
             [
                 'method_key' => 'ots_event',
                 'label' => 'Ambil di Booth OTS Event',
                 'total_orders' => $otsOrders,
                 'percentage' => $totalChannelOrders > 0 ? round(($otsOrders / $totalChannelOrders) * 100, 1) : 0.0,
-                'penjualan_produk' => (float) ($channelRaw->get('ots_event')->penjualan_produk ?? 0),
-                'total_omzet' => (float) ($channelRaw->get('ots_event')->total_omzet ?? 0),
+                'penjualan_produk' => (int) ($channelRaw->get('ots_event')->penjualan_produk ?? 0),
+                'total_biaya_admin' => (int) ($channelRaw->get('ots_event')->total_biaya_admin ?? 0),
+                'total_pembayaran' => (int) ($channelRaw->get('ots_event')->total_pembayaran ?? 0),
             ],
         ];
 
