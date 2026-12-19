@@ -77,7 +77,7 @@ class AuthController extends Controller
     {
         return match ($user->role) {
             'admin' => redirect()->route('admin.dashboard'),
-            'owner' => redirect()->route('owner.reports'),
+            'owner' => redirect()->route('owner.dashboard'),
             default => redirect()->route('home'),
         };
     }

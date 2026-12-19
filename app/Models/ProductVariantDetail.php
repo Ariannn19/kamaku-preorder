@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,11 @@ class ProductVariantDetail extends Model
         'berat_gram',
         'quantity',
         'quantity_terpakai',
+        'is_active',
+    ];
+
+    protected $attributes = [
+        'is_active' => true,
     ];
 
     protected function casts(): array
@@ -29,6 +35,7 @@ class ProductVariantDetail extends Model
             'berat_gram' => 'integer',
             'quantity' => 'integer',
             'quantity_terpakai' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -47,6 +54,16 @@ class ProductVariantDetail extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('is_active'), true);
+    }
+
+    public function hasOrderHistory(): bool
+    {
+        return $this->orderItems()->exists();
+    }
+
     public function getSisaQuantityAttribute(): ?int
     {
         if ($this->quantity === null) {
@@ -58,7 +75,8 @@ class ProductVariantDetail extends Model
 
     public function getIsAvailableAttribute(): bool
     {
-        return $this->quantity === null || $this->quantity_terpakai < $this->quantity;
+        return $this->is_active
+            && ($this->quantity === null || $this->quantity_terpakai < $this->quantity);
     }
 
     public function getHargaAktifAttribute(): int
