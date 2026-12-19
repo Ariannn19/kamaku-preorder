@@ -5,7 +5,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController;
-use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\ShippingApiController;
 use App\Http\Controllers\Api\VariantApiController;
@@ -88,11 +88,12 @@ Route::middleware(['auth', 'role:admin,owner'])
         Route::patch('products/{product}/archive', [ProductController::class, 'archive'])
             ->name('products.archive');
 
-        // Kelola Operasional Pesanan & Laporan (T-11 & T-14)
+        // Kelola Operasional Pesanan & Laporan
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::patch('orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
-        // Route::get('reports', [ReportController::class, 'index'])->name('reports.index'); // aktifkan lagi jika Admin\ReportController sudah dibuat
+        Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/export', [AdminReportController::class, 'export'])->name('reports.export');
     });
 
 // Area Khusus Owner (Dashboard & Laporan Read-Only)
@@ -102,6 +103,7 @@ Route::middleware(['auth', 'role:owner'])
     ->group(function () {
         Route::get('/dashboard', [OwnerDashboardController::class, 'index'])->name('dashboard');
         Route::get('/reports', [OwnerReportController::class, 'index'])->name('reports');
+        Route::get('/reports/export', [OwnerReportController::class, 'export'])->name('reports.export');
         Route::get('/orders/{order}', [OwnerReportController::class, 'show'])->name('orders.show');
     });
 

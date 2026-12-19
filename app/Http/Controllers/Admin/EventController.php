@@ -13,12 +13,22 @@ use Illuminate\View\View;
 
 class EventController extends Controller
 {
+    private const ACTIVE_ORDER_STATUSES = [
+        'menunggu_pembayaran',
+        'diproduksi',
+        'siap_diambil',
+        'dikirim',
+    ];
+
     public function index(Request $request): View
     {
         $search = $request->query('search');
 
         $events = Event::query()
             ->withCount('products')
+            ->withCount(['orders as active_orders_count' => function ($query): void {
+                $query->whereIn('order_status', self::ACTIVE_ORDER_STATUSES);
+            }])
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('nama_event', 'like', "%{$search}%")
@@ -40,6 +50,7 @@ class EventController extends Controller
     public function store(StoreEventRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $validated['is_po_open'] = $request->has('is_po_open') ? $request->boolean('is_po_open') : true;
 
         if ($request->hasFile('banner_event')) {
             $validated['banner_event'] = $request->file('banner_event')
@@ -61,6 +72,7 @@ class EventController extends Controller
     public function update(UpdateEventRequest $request, Event $event): RedirectResponse
     {
         $validated = $request->validated();
+        $validated['is_po_open'] = $request->has('is_po_open') ? $request->boolean('is_po_open') : $event->is_po_open;
 
         if ($request->boolean('hapus_banner') && $event->banner_event) {
             Storage::disk('public')->delete($event->banner_event);
@@ -87,10 +99,20 @@ class EventController extends Controller
 
     public function destroy(Event $event): RedirectResponse
     {
+        $activeOrdersCount = $event->orders()
+            ->whereIn('order_status', self::ACTIVE_ORDER_STATUSES)
+            ->count();
+
+        if ($activeOrdersCount > 0) {
+            return redirect()
+                ->route('admin.events.index')
+                ->with('error', "Event {$event->nama_event} belum dapat diarsipkan karena masih memiliki {$activeOrdersCount} pesanan aktif. Nonaktifkan status PO terlebih dahulu jika ingin menutup pemesanan baru.");
+        }
+
         $event->delete();
 
         return redirect()
             ->route('admin.events.index')
-            ->with('success', 'Event berhasil dihapus (diarsipkan).');
+            ->with('success', 'Event berhasil diarsipkan.');
     }
 }
