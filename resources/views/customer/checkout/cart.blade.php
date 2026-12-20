@@ -48,7 +48,14 @@
 
     @if ($hasMixedCart)
         <div role="alert" class="border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            <p class="font-semibold">Isi keranjang boleh campur, tapi checkout tetap per kategori</p>
+            <p class="flex items-center gap-2 font-semibold">
+                <svg aria-hidden="true" class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="10" cy="10" r="8"></circle>
+                    <path d="M10 9v5" stroke-linecap="round"></path>
+                    <circle cx="10" cy="6.2" r="0.9" fill="currentColor" stroke="none"></circle>
+                </svg>
+                <span>Informasi</span>
+            </p>
             <p class="mt-1 text-xs leading-relaxed">
                 Dalam satu kali checkout, kamu hanya bisa menggabungkan produk dari event yang sama atau sesama produk General saja. Centang item dari salah satu grup di bawah untuk lanjut checkout.
             </p>
@@ -64,33 +71,30 @@
             </a>
         </section>
     @else
-        {{-- Filter Grup Event / General --}}
-        <nav aria-label="Filter keranjang" class="flex flex-wrap items-center gap-2">
-            <button type="button"
-                    data-filter-btn="all"
-                    class="cart-filter-btn inline-flex min-h-10 items-center border border-shibori bg-shibori px-4 text-xs font-semibold text-white transition-colors">
-                Semua ({{ $items->count() }})
-            </button>
+        {{-- Filter Grup Event / General (Dropdown) --}}
+        <div class="flex flex-wrap items-center gap-3">
+            <label for="cart-group-filter" class="text-xs font-semibold uppercase tracking-wider text-badan">
+                Filter Grup
+            </label>
+            <select id="cart-group-filter"
+                    aria-label="Filter keranjang berdasarkan grup event atau general"
+                    class="min-h-10 w-full max-w-xs border border-slate-500 bg-white px-3 text-sm font-medium text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori sm:w-auto sm:min-w-64">
+                <option value="all">Semua ({{ $items->count() }})</option>
 
-            @if ($hasGeneral)
-                <button type="button"
-                        data-filter-btn="general"
-                        class="cart-filter-btn inline-flex min-h-10 items-center border border-garis bg-white px-4 text-xs font-semibold text-tinta transition-colors hover:bg-shibori-muda">
-                    General ({{ $groupedItems->get('general', collect())->count() }})
-                </button>
-            @endif
+                @if ($hasGeneral)
+                    <option value="general">General ({{ $groupedItems->get('general', collect())->count() }})</option>
+                @endif
 
-            @foreach ($uniqueEvents as $eventLabel)
-                @php
-                    $eventGroupKey = 'event:' . $eventLabel;
-                @endphp
-                <button type="button"
-                        data-filter-btn="{{ $eventGroupKey }}"
-                        class="cart-filter-btn inline-flex min-h-10 items-center border border-garis bg-white px-4 text-xs font-semibold text-tinta transition-colors hover:bg-shibori-muda">
-                    Event: {{ $eventLabel }} ({{ $groupedItems->get($eventGroupKey, collect())->count() }})
-                </button>
-            @endforeach
-        </nav>
+                @foreach ($uniqueEvents as $eventLabel)
+                    @php
+                        $eventGroupKey = 'event:' . $eventLabel;
+                    @endphp
+                    <option value="{{ $eventGroupKey }}">
+                        Event: {{ $eventLabel }} ({{ $groupedItems->get($eventGroupKey, collect())->count() }})
+                    </option>
+                @endforeach
+            </select>
+        </div>
 
         <div class="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
             {{-- Daftar Item Keranjang Dikelompokkan --}}
@@ -272,7 +276,7 @@
     (function () {
         var itemCheckboxes = Array.from(document.querySelectorAll('.cart-item-checkbox'));
         var groupSelectAlls = Array.from(document.querySelectorAll('.group-select-all'));
-        var filterButtons = Array.from(document.querySelectorAll('.cart-filter-btn'));
+        var groupFilterSelect = document.getElementById('cart-group-filter');
         var groupSections = Array.from(document.querySelectorAll('.cart-group'));
         var qtyForms = Array.from(document.querySelectorAll('.cart-qty-form'));
         var inlineAlert = document.getElementById('cart-inline-alert');
@@ -496,26 +500,16 @@
             input.addEventListener('change', updateQtyServer);
         });
 
-        filterButtons.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var filterVal = btn.dataset.filterBtn;
-
-                filterButtons.forEach(function (b) {
-                    var isActive = b === btn;
-                    b.classList.toggle('border-shibori', isActive);
-                    b.classList.toggle('bg-shibori', isActive);
-                    b.classList.toggle('text-white', isActive);
-                    b.classList.toggle('border-garis', !isActive);
-                    b.classList.toggle('bg-white', !isActive);
-                    b.classList.toggle('text-tinta', !isActive);
-                });
-
+        // Filter grup lewat dropdown
+        if (groupFilterSelect) {
+            groupFilterSelect.addEventListener('change', function () {
+                var filterVal = groupFilterSelect.value;
                 groupSections.forEach(function (section) {
                     var show = filterVal === 'all' || section.dataset.groupKey === filterVal;
                     section.classList.toggle('hidden', !show);
                 });
             });
-        });
+        }
 
         syncCartState();
     })();
