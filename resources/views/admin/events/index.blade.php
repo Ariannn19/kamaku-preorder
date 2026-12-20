@@ -1,13 +1,13 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Master Event')
+@section('title', 'Manajemen Event')
 
 @section('content')
 <div class="mx-auto max-w-6xl space-y-6 font-sans text-tinta">
     {{-- Header Halaman --}}
     <div class="flex flex-col justify-between gap-4 border-b border-garis pb-5 sm:flex-row sm:items-center">
         <div>
-            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Master Event Pre-Order</h1>
+            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Manajemen Event Pre-Order</h1>
             <p class="mt-1.5 text-sm text-badan">Kelola jadwal pameran dan ketersediaan pengambilan di lokasi (OTS).</p>
         </div>
         <a href="{{ route('admin.events.create') }}"

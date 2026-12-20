@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Produk')
+@section('title', 'Manajemen Produk')
 
 @section('content')
 @php
@@ -11,7 +11,7 @@
     {{-- Header Halaman --}}
     <div class="flex flex-col justify-between gap-4 border-b border-garis pb-5 sm:flex-row sm:items-center">
         <div>
-            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Produk</h1>
+            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Manajemen Produk</h1>
             <p class="mt-1.5 text-sm text-badan">
                 Kelola daftar produk, pantau sisa stok &amp; pesanan, serta atur stok real-time. Kontrol buka/tutup PO berada di halaman Edit Produk.
             </p>
