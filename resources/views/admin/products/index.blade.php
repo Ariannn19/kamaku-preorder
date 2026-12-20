@@ -119,32 +119,6 @@
                             $poStatus = $product->po_status;
                             $isOverride = $product->event_id !== null && ($product->tanggal_buka_po !== null || $product->tanggal_tutup_po !== null);
 
-                            if ($product->status_katalog === 'diarsipkan') {
-                                $poNote = 'Diarsipkan admin';
-                                $poNoteClass = 'text-badan';
-                            } elseif (! $product->is_po_open) {
-                                $poNote = 'PO ditutup manual';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->event_id !== null && (! $product->event || ! $product->event->is_po_open)) {
-                                $poNote = 'Event ditutup';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->tanggal_tutup_efektif && now()->gt($product->tanggal_tutup_efektif)) {
-                                $poNote = 'Periode berakhir';
-                                $poNoteClass = 'text-badan';
-                            } elseif ($poStatus === 'coming_soon') {
-                                $poNote = 'Menunggu jadwal buka';
-                                $poNoteClass = 'text-amber-900';
-                            } elseif ($allDetails->isNotEmpty() && ! $hasUnlimited && $totalSisaTerbatas === 0) {
-                                $poNote = 'Semua detail sisa = 0';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->is_general) {
-                                $poNote = 'Auto-open (General)';
-                                $poNoteClass = 'text-badan';
-                            } else {
-                                $poNote = 'Sedang menerima order';
-                                $poNoteClass = 'text-shibori';
-                            }
-
                             $quantityPayloads[$product->id] = [
                                 'id' => $product->id,
                                 'nama_produk' => $product->nama_produk,
@@ -203,14 +177,14 @@
                                     <span class="inline-block border border-garis bg-kanvas px-2.5 py-0.5 text-xs font-semibold text-tinta">
                                         General
                                     </span>
-                                    <div class="mt-1">Selalu buka tanpa batas tanggal</div>
+                                    <div class="mt-1">Tanpa batas waktu</div>
                                 @else
                                     <span class="inline-block border border-shibori bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold text-shibori">
                                         Event: {{ $product->event?->nama_event ?? '-' }}
                                     </span>
                                     @if ($isOverride)
                                         <div class="mt-1 font-semibold text-amber-900">
-                                            Tanggal Khusus (Override)
+                                            Tanggal Khusus
                                         </div>
                                         <div class="mt-0.5 font-mono tabular-nums">
                                             {{ $product->tanggal_buka_efektif ? $product->tanggal_buka_efektif->format('d M Y H:i') : 'Langsung' }}
@@ -218,17 +192,16 @@
                                             {{ $product->tanggal_tutup_efektif ? $product->tanggal_tutup_efektif->format('d M Y H:i') : 'Manual' }}
                                         </div>
                                     @elseif ($product->event)
-                                        <div class="mt-1">
-                                            Ikut tanggal Event
-                                            <div class="mt-0.5 font-mono tabular-nums">
-                                                {{ $product->event->tanggal_mulai?->format('d M Y') }} &ndash; {{ $product->event->tanggal_berakhir?->format('d M Y') }}
-                                            </div>
+                                        <div class="mt-1 font-mono tabular-nums">
+                                            {{ $product->event->tanggal_mulai?->format('d M Y H:i') }}
+                                            &ndash;
+                                            {{ $product->event->tanggal_berakhir?->format('d M Y H:i') }}
                                         </div>
                                     @endif
                                 @endif
                             </td>
 
-                            {{-- Status PO Murni Informasi (Tanpa Toggle) --}}
+                            {{-- Status PO Murni Informasi (Tanpa Subtitle & Tanpa Toggle) --}}
                             <td class="whitespace-nowrap px-4 py-4">
                                 @if ($poStatus === 'open')
                                     <span class="inline-block border border-shibori bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold text-shibori">
@@ -247,7 +220,6 @@
                                         PO Closed
                                     </span>
                                 @endif
-                                <div class="mt-1 text-xs {{ $poNoteClass }}">{{ $poNote }}</div>
                             </td>
 
                             <td class="whitespace-nowrap px-4 py-4">

@@ -14,10 +14,11 @@
     ];
 
     $paymentMeta = [
-        'pending' => ['label' => 'Pending', 'class' => 'text-amber-800'],
+        'pending' => ['label' => 'Menunggu', 'class' => 'text-amber-800'],
         'settlement' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
         'paid' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
         'expire' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
+        'expired' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
         'cancel' => ['label' => 'Dibatalkan', 'class' => 'text-red-700'],
     ];
 
@@ -119,7 +120,7 @@
                         <th scope="col" class="px-4 py-3.5">Pelanggan</th>
                         <th scope="col" class="px-4 py-3.5">Item PO</th>
                         <th scope="col" class="px-4 py-3.5">Metode / Resi</th>
-                        <th scope="col" class="px-4 py-3.5">Total &amp; Bayar</th>
+                        <th scope="col" class="px-4 py-3.5">Total &amp; Status Bayar</th>
                         <th scope="col" class="px-4 py-3.5">Status Pesanan</th>
                         <th scope="col" class="px-6 py-3.5 text-right">Aksi</th>
                     </tr>
@@ -127,7 +128,10 @@
                 <tbody class="divide-y divide-garis bg-white">
                     @forelse ($orders as $order)
                         @php
-                            $badge = $statusMeta[$order->order_status] ?? ['label' => $order->order_status, 'badge' => 'border-garis bg-kanvas text-badan'];
+                            $isExpired = in_array($order->payment_status, ['expire', 'expired'], true);
+                            $badge = $isExpired
+                                ? ['label' => 'Kedaluwarsa', 'badge' => 'border-red-400 bg-red-50 text-red-800']
+                                : ($statusMeta[$order->order_status] ?? ['label' => $order->order_status, 'badge' => 'border-garis bg-kanvas text-badan']);
                             $pay = $paymentMeta[$order->payment_status] ?? ['label' => ucfirst((string) $order->payment_status), 'class' => 'text-badan'];
                             $totalQty = $order->items->sum('qty');
                         @endphp
@@ -168,8 +172,10 @@
                                         Ambil Booth OTS
                                     </span>
                                 @else
-                                    <div class="font-medium text-tinta">Ekspedisi ({{ $order->kurir ?? '-' }})</div>
-                                    <div class="mt-0.5 font-mono text-[11px] tabular-nums text-badan">
+                                    <span class="inline-block border border-garis bg-kanvas px-2 py-0.5 font-semibold text-tinta">
+                                        Ekspedisi ({{ $order->kurir ?? '-' }})
+                                    </span>
+                                    <div class="mt-1 font-mono text-[11px] tabular-nums text-badan">
                                         {{ $order->nomor_resi ? 'Resi: ' . $order->nomor_resi : 'Belum ada resi' }}
                                     </div>
                                 @endif
@@ -188,9 +194,9 @@
                                 <span class="inline-block border px-2.5 py-0.5 text-xs font-semibold {{ $badge['badge'] }}">
                                     {{ $badge['label'] }}
                                 </span>
-                                @if ($order->estimasi_selesai)
+                                @if (!$isExpired && $order->order_status === 'diproduksi' && $order->estimasi_selesai)
                                     <div class="mt-1 text-[11px] tabular-nums text-badan">
-                                        Est. selesai: {{ $order->estimasi_selesai->format('d M Y') }}
+                                        Est. produksi: {{ $order->estimasi_selesai->format('d M Y') }}
                                     </div>
                                 @endif
                             </td>

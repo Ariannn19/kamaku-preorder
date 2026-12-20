@@ -101,9 +101,9 @@
                                 &middot; {{ $order->items->sum('qty') }} pcs
                                 &middot; {{ $order->metode_pemenuhan === 'ots_event' ? 'Ambil Booth OTS' : 'Ekspedisi (' . ($order->kurir ?? '-') . ')' }}
                             </p>
-                            @if ($order->estimasi_selesai)
+                            @if ($order->order_status === 'diproduksi' && $order->estimasi_selesai)
                                 <p class="mt-0.5 text-[11px] tabular-nums text-badan">
-                                    Target selesai: {{ $order->estimasi_selesai->format('d M Y') }}
+                                    Est. produksi: {{ $order->estimasi_selesai->format('d M Y') }}
                                 </p>
                             @endif
                         </div>
