@@ -32,6 +32,9 @@ export function SiteFooter() {
               Katalog batik shibori pre-order dari Bandung. Menghadirkan siluet
               kontemporer yang dibuat terbatas sesuai jadwal produksi.
             </p>
+            <Link href="/tentang-kami" className={`${kelasTautan} mt-3`}>
+              Tentang Kami & Pelatihan ABK
+            </Link>
           </div>
 
           <section aria-labelledby="footer-kontak">

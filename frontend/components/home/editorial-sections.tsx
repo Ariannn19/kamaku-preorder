@@ -122,6 +122,12 @@ export function BrandStatement() {
             busananya dikerjakan bersama pengrajin lokal serta penyandang
             disabilitas, termasuk Down Syndrome.
           </p>
+          <Link
+            href="/tentang-kami"
+            className="self-start text-sm font-medium text-white underline underline-offset-4 hover:text-shibori-muda focus-visible:outline-white"
+          >
+            Baca profil & program pelatihan ABK →
+          </Link>
           <div className="flex flex-wrap gap-3">
             <Link
               href="/products"

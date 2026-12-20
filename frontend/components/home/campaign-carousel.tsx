@@ -28,8 +28,8 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
     description:
       "Sebagian kain dan busana KamaKu dikerjakan bersama pengrajin lokal serta penyandang disabilitas, termasuk Down Syndrome.",
     meta: "Kolaborasi Bandung • Sejak 2021",
-    ctaLabel: "Baca Cerita Kami",
-    ctaHref: "#tentang-kamaku",
+    ctaLabel: "Lihat Profil & Pelatihan",
+    ctaHref: "/tentang-kami#pelatihan-abk",
     // Isi dengan path lokal setelah foto tersedia, mis. "/images/kampanye-abk.jpg"
     imageUrl: null,
     imageAlt: "Dokumentasi karya kolaborasi KamaKu",

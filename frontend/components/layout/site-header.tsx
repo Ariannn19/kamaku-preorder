@@ -51,6 +51,7 @@ function buildNavItems(
     pathname === "/products" &&
     (tipeParam === "event" || (eventParam !== "" && eventParam !== "general"));
   const isKoleksiActive = pathname === "/products" && !isEventActive;
+  const isTentangActive = pathname === "/tentang-kami";
 
   return [
     { label: "Home", href: "/", active: isHomeActive },
@@ -61,6 +62,7 @@ function buildNavItems(
       active: isEventActive,
     },
     { label: "Cara PO", href: "/#alur-po", active: false },
+    { label: "Tentang Kami", href: "/tentang-kami", active: isTentangActive },
   ];
 }
 
