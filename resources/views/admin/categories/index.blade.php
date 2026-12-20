@@ -1,11 +1,11 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Kategori Tag Produk')
+@section('title', 'Kategori Produk')
 
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6 font-sans text-tinta">
     <div class="border-b border-garis pb-5">
-        <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Manajemen Kategori (Multi-Tag)</h1>
+        <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Manajemen Kategori</h1>
         <p class="mt-1.5 text-sm text-badan">Tambahkan, ubah, atau hapus tag kategori yang digunakan pada etalase dan formulir produk.</p>
     </div>
 

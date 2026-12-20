@@ -402,7 +402,7 @@
 
     .kmk-table {
         width: 100%;
-        min-width: 960px;
+        min-width: 980px;
         border-collapse: collapse;
         text-align: left;
         font-size: 12px;
@@ -431,10 +431,11 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        min-width: 182px;
+        min-width: 218px;
     }
     .kmk-sisa-input {
-        width: 96px;
+        width: 144px;
+        min-width: 136px;
         flex-shrink: 0;
     }
     .kmk-zero-badge {
@@ -576,7 +577,7 @@
                         @endforeach
                     </select>
                     <p class="mt-1 text-xs text-badan">
-                        Pilih Event untuk ikut tanggal otomatis, atau General untuk selalu buka.
+                        Pilih Event agar jadwal PO mengikuti tanggal event, atau General untuk PO tanpa batas waktu.
                     </p>
                     @error('event_id') <p class="kmk-err">{{ $message }}</p> @enderror
                 </div>
@@ -687,7 +688,7 @@
                 <span class="kmk-step-badge">2</span>
                 <h2 class="font-serif text-lg font-semibold text-tinta">Kontrol Buka/Tutup PO</h2>
             </div>
-            <span class="text-xs text-badan">Default General: PO otomatis nyala &middot; Default Event: ikut tanggal Event</span>
+            <span class="text-xs text-badan">Umum: PO langsung aktif &middot; Event: mengikuti jadwal event</span>
         </div>
 
         <div class="p-6">
@@ -744,22 +745,22 @@
                     </div>
 
                     <div id="generalScheduleNotice" class="hidden kmk-note-gray">
-                        Produk <strong>General</strong> selalu buka tanpa batas tanggal selama sisa quantity tersedia atau mode <em>Tanpa Batas</em> aktif.
+                        Produk <strong>General</strong> selalu buka tanpa batas tanggal selama sisa stok tersedia atau mode <em>Tanpa Batas</em> aktif.
                     </div>
                 </div>
 
                 <div class="space-y-2.5">
                     <div class="kmk-note-blue">
-                        <strong>Event &amp; dicentang (default):</strong>
-                        Tanggal terisi otomatis dari jadwal Event, kolom dikunci (<em>disabled</em>), dan database menyimpan <code class="font-mono">NULL</code>.
+                        <strong>Event Dipilih &amp; Kotak Dicentang:</strong>
+                        Tanggal buka dan tutup PO terisi otomatis mengikuti jadwal event. Kolom tanggal tidak dapat diubah selama kotak ini dicentang.
                     </div>
                     <div class="kmk-note-amber">
-                        <strong>Event &amp; centang dilepas (override):</strong>
-                        Tanggal Buka PO &amp; Tutup PO aktif untuk diisi manual sebagai jadwal khusus produk ini.
+                        <strong>Event Dipilih &amp; Centang Dilepas:</strong>
+                        Kolom tanggal buka dan tutup PO aktif untuk diisi manual sebagai jadwal khusus produk ini.
                     </div>
                     <div class="kmk-note-gray">
-                        <strong>Label General:</strong>
-                        Toggle <em>Pre Order Dibuka</em> otomatis menyala dan pengaturan tanggal disembunyikan.
+                        <strong>Label General Dipilih:</strong>
+                        Status <em>Pre Order Dibuka</em> otomatis aktif dan pengaturan batas tanggal disembunyikan.
                     </div>
                 </div>
             </div>
@@ -781,12 +782,9 @@
         <div class="space-y-5 p-6">
             <div id="variantsContainer" class="space-y-5"></div>
 
-            <div class="flex flex-wrap justify-between gap-2 kmk-note-gray">
-                <span>
-                    <strong>Validasi:</strong>
-                    Harga promo &lt; Harga asli &middot; Berat &ge; 1 gram &middot; Sisa Quantity wajib &ge; 0 jika <em>Tanpa Batas</em> tidak dicentang.
-                </span>
-                <span class="font-mono">NULL (Tanpa Batas) != 0 (Habis)</span>
+            <div class="kmk-note-gray">
+                <strong>Ketentuan:</strong>
+                Harga promo harus lebih rendah dari harga asli &middot; Berat minimal 1 gram &middot; Sisa stok wajib diisi angka (minimal 0) jika opsi <em>Tanpa Batas</em> tidak dicentang.
             </div>
         </div>
     </section>
@@ -935,7 +933,7 @@
                                 + '<th scope="col" style="width:132px;">Harga Promo (Rp)</th>'
                                 + '<th scope="col" style="width:105px;">Berat (g) *</th>'
                                 + '<th scope="col" style="width:100px; text-align:center;">Tanpa Batas</th>'
-                                + '<th scope="col" style="width:205px;">Sisa Quantity (Replace) *</th>'
+                                + '<th scope="col" style="min-width:225px;">Sisa Stok *</th>'
                                 + '<th scope="col" style="width:80px; text-align:center;">Dipesan</th>'
                                 + '<th scope="col" style="width:108px; text-align:right;">Aksi</th>'
                             + '</tr>'
@@ -944,7 +942,7 @@
                     + '</table>'
                 + '</div>'
                 + '<div class="flex flex-wrap items-center justify-between gap-2 border-t border-garis bg-kanvas px-4 py-3">'
-                    + '<span class="text-xs text-badan">Jika variant/detail yang sudah pernah dipesan dihapus, data akan diarsipkan dan tidak bisa dikembalikan.</span>'
+                    + '<span class="text-xs text-badan">Varian atau ukuran yang sudah pernah dipesan akan disembunyikan (diarsipkan) jika dihapus, bukan dihapus permanen, dan tidak dapat dipulihkan.</span>'
                     + '<button type="button" onclick="addDetailRow(this.closest(\'.variant-card\'))" class="kmk-btn kmk-btn-primary-outline">'
                         + '+ Tambah Detail'
                     + '</button>'
@@ -1121,7 +1119,7 @@
             var summaryEl = document.getElementById('formSummary');
             if (summaryEl) {
                 summaryEl.textContent =
-                    'Ringkasan: ' + cards.length + ' Variant · ' + totalDetails + ' Detail (' + limitedCount + ' terbatas, ' + unlimitedCount + ' tanpa batas) · Sisa Quantity: ' + sisaLabel + ' · Dipesan: ' + totalDipesan + ' pcs';
+                    'Ringkasan: ' + cards.length + ' Variant · ' + totalDetails + ' Detail (' + limitedCount + ' terbatas, ' + unlimitedCount + ' tanpa batas) · Sisa Stok: ' + sisaLabel + ' · Dipesan: ' + totalDipesan + ' pcs';
             }
         }
 

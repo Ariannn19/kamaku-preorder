@@ -3,63 +3,64 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\ProductVariantDetail;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class CartController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $rawCart = session('cart', []);
+        $userId = $request->user()->id;
+        $cartRows = CartItem::with('variantDetail.variant.product.event')
+            ->where('user_id', $userId)
+            ->orderBy('id')
+            ->get();
+
         $syncedCart = [];
         $warnings = [];
 
-        if (! empty($rawCart)) {
-            $details = ProductVariantDetail::with('variant.product.event')
-                ->whereIn('id', array_keys($rawCart))
-                ->get()
-                ->keyBy('id');
+        foreach ($cartRows as $cartRow) {
+            $detail = $cartRow->variantDetail;
+            $variant = $detail?->variant;
+            $product = $variant?->product;
 
-            foreach ($rawCart as $detailId => $item) {
-                $detail = $details->get((int) $detailId);
-                $variant = $detail?->variant;
-                $product = $variant?->product;
+            if (
+                ! $detail
+                || ! $variant
+                || ! $product
+                || ! $detail->is_active
+                || ! $variant->is_active
+                || $product->status_katalog !== 'aktif'
+                || $product->po_status !== 'open'
+            ) {
+                $nama = $product?->nama_produk ?? 'Produk';
+                $cartRow->delete();
+                $warnings[] = "{$nama} dihapus dari keranjang karena varian tidak tersedia atau periode pre-order sudah ditutup.";
 
-                if (
-                    ! $detail
-                    || ! $variant
-                    || ! $product
-                    || ! $detail->is_active
-                    || ! $variant->is_active
-                    || $product->status_katalog !== 'aktif'
-                    || $product->po_status !== 'open'
-                ) {
-                    $nama = $item['nama_produk'] ?? 'Produk';
-                    $warnings[] = "{$nama} dihapus dari keranjang karena varian tidak tersedia atau periode pre-order sudah ditutup.";
-
-                    continue;
-                }
-
-                $maxQty = $this->resolveMaxAllowedQty($product, $detail);
-                if ($maxQty <= 0) {
-                    $warnings[] = "{$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) dihapus karena stok PO sudah habis.";
-
-                    continue;
-                }
-
-                $currentQty = max(1, (int) ($item['qty'] ?? 1));
-                if ($currentQty > $maxQty) {
-                    $currentQty = $maxQty;
-                    $warnings[] = "Jumlah {$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) disesuaikan ke sisa stok/batas maksimal ({$maxQty} pcs).";
-                }
-
-                $syncedCart[$detail->id] = $this->formatCartItem($product, $detail, $currentQty, $maxQty);
+                continue;
             }
 
-            session(['cart' => $syncedCart]);
+            $maxQty = $this->resolveMaxAllowedQty($product, $detail);
+            if ($maxQty <= 0) {
+                $cartRow->delete();
+                $warnings[] = "{$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) dihapus karena stok PO sudah habis.";
+
+                continue;
+            }
+
+            $currentQty = max(1, (int) $cartRow->qty);
+            if ($currentQty > $maxQty) {
+                $currentQty = $maxQty;
+                $cartRow->update(['qty' => $maxQty]);
+                $warnings[] = "Jumlah {$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) disesuaikan ke sisa stok/batas maksimal ({$maxQty} pcs).";
+            }
+
+            $syncedCart[$detail->id] = $this->formatCartItem($product, $detail, $currentQty, $maxQty);
         }
 
         if (! empty($warnings) && ! session()->has('error')) {
@@ -78,6 +79,7 @@ class CartController extends Controller
             'qty' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        $userId = $request->user()->id;
         $qtyToAdd = max(1, (int) ($validated['qty'] ?? 1));
         $detail = ProductVariantDetail::with('variant.product.event')
             ->findOrFail($validated['product_variant_detail_id']);
@@ -101,8 +103,11 @@ class CartController extends Controller
             return back()->with('error', 'Stok pre-order untuk varian dan spesifikasi ini sudah habis.');
         }
 
-        $cart = session('cart', []);
-        $existingQty = (int) ($cart[$detail->id]['qty'] ?? 0);
+        $existingItem = CartItem::where('user_id', $userId)
+            ->where('product_variant_detail_id', $detail->id)
+            ->first();
+
+        $existingQty = (int) ($existingItem?->qty ?? 0);
         $totalRequested = $existingQty + $qtyToAdd;
 
         if ($totalRequested > $maxQty) {
@@ -114,21 +119,40 @@ class CartController extends Controller
             return back()->with('error', $pesanBatas);
         }
 
-        $cart[$detail->id] = $this->formatCartItem($product, $detail, $totalRequested, $maxQty);
-        session(['cart' => $cart]);
+        CartItem::updateOrCreate(
+            [
+                'user_id' => $userId,
+                'product_variant_detail_id' => $detail->id,
+            ],
+            [
+                'qty' => $totalRequested,
+            ]
+        );
 
         return redirect()->route('customer.cart.index')
             ->with('success', 'Produk berhasil ditambahkan ke keranjang.');
     }
 
-    public function update(Request $request, int $detail): RedirectResponse
+    public function update(Request $request, int $detail): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'qty' => ['required', 'integer', 'min:1'],
         ]);
 
-        $cart = session('cart', []);
-        if (! isset($cart[$detail])) {
+        $userId = $request->user()->id;
+        $cartRow = CartItem::where('user_id', $userId)
+            ->where('product_variant_detail_id', $detail)
+            ->first();
+
+        if (! $cartRow) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'deleted' => true,
+                    'message' => 'Item tidak ditemukan di keranjang.',
+                ], 404);
+            }
+
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Item tidak ditemukan di keranjang.');
         }
@@ -146,8 +170,15 @@ class CartController extends Controller
             || $product->status_katalog !== 'aktif'
             || $product->po_status !== 'open'
         ) {
-            unset($cart[$detail]);
-            session(['cart' => $cart]);
+            $cartRow->delete();
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'deleted' => true,
+                    'message' => 'Item dihapus karena varian tidak tersedia atau periode pre-order produk sudah ditutup.',
+                ], 422);
+            }
 
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Item dihapus karena varian tidak tersedia atau periode pre-order produk sudah ditutup.');
@@ -155,8 +186,15 @@ class CartController extends Controller
 
         $maxQty = $this->resolveMaxAllowedQty($product, $detailModel);
         if ($maxQty <= 0) {
-            unset($cart[$detail]);
-            session(['cart' => $cart]);
+            $cartRow->delete();
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'deleted' => true,
+                    'message' => 'Item dihapus karena stok pre-order untuk varian ini sudah habis.',
+                ], 422);
+            }
 
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Item dihapus karena stok pre-order untuk varian ini sudah habis.');
@@ -164,25 +202,42 @@ class CartController extends Controller
 
         $requestedQty = (int) $validated['qty'];
         if ($requestedQty > $maxQty) {
-            $cart[$detail] = $this->formatCartItem($product, $detailModel, $maxQty, $maxQty);
-            session(['cart' => $cart]);
+            $cartRow->update(['qty' => $maxQty]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => true,
+                    'adjusted' => true,
+                    'qty' => $maxQty,
+                    'max_qty' => $maxQty,
+                    'berat_gram' => (int) $detailModel->berat_gram,
+                    'message' => "Jumlah disesuaikan ke batas maksimal yang tersedia ({$maxQty} pcs).",
+                ]);
+            }
 
             return redirect()->route('customer.cart.index')
                 ->with('error', "Jumlah disesuaikan ke batas maksimal yang tersedia ({$maxQty} pcs).");
         }
 
-        $cart[$detail] = $this->formatCartItem($product, $detailModel, $requestedQty, $maxQty);
-        session(['cart' => $cart]);
+        $cartRow->update(['qty' => $requestedQty]);
 
-        return redirect()->route('customer.cart.index')
-            ->with('success', 'Jumlah produk di keranjang diperbarui.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'qty' => $requestedQty,
+                'max_qty' => $maxQty,
+                'berat_gram' => (int) $detailModel->berat_gram,
+            ]);
+        }
+
+        return redirect()->route('customer.cart.index');
     }
 
-    public function destroy(int $detail): RedirectResponse
+    public function destroy(Request $request, int $detail): RedirectResponse
     {
-        $cart = session('cart', []);
-        unset($cart[$detail]);
-        session(['cart' => $cart]);
+        CartItem::where('user_id', $request->user()->id)
+            ->where('product_variant_detail_id', $detail)
+            ->delete();
 
         return redirect()->route('customer.cart.index')
             ->with('success', 'Produk dihapus dari keranjang.');

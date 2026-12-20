@@ -135,12 +135,12 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((int) ($day['total_pembayaran'] ?? 0), 0, ',', '.') }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             <a href="{{ route('owner.reports', [
-                                        'payment_status' => 'settlement',
-                                        'exclude_cancelled' => '1',
-                                        'date_by' => 'paid_at',
-                                        'date_from' => $day['date'],
-                                        'date_to' => $day['date'],
-                                    ]) }}"
+                                'payment_status' => 'settlement',
+                                'exclude_cancelled' => '1',
+                                'date_by' => 'paid_at',
+                                'date_from' => $day['date'],
+                                'date_to' => $day['date'],
+                            ]) }}"
                                 class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
                                 Lihat Laporan
                             </a>
@@ -175,12 +175,12 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((int) ($month['total_pembayaran'] ?? 0), 0, ',', '.') }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             <a href="{{ route('owner.reports', [
-                                        'payment_status' => 'settlement',
-                                        'exclude_cancelled' => '1',
-                                        'date_by' => 'paid_at',
-                                        'date_from' => $month['date_from'],
-                                        'date_to' => $month['date_to'],
-                                    ]) }}"
+                                'payment_status' => 'settlement',
+                                'exclude_cancelled' => '1',
+                                'date_by' => 'paid_at',
+                                'date_from' => $month['date_from'],
+                                'date_to' => $month['date_to'],
+                            ]) }}"
                                 class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
                                 Lihat Laporan
                             </a>
@@ -230,10 +230,10 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((int) ($row['total_pembayaran'] ?? 0), 0, ',', '.') }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             <a href="{{ route('owner.reports', [
-                                        'event_id' => $row['filter_key'],
-                                        'payment_status' => 'settlement',
-                                        'exclude_cancelled' => '1',
-                                    ]) }}"
+                                'event_id' => $row['filter_key'],
+                                'payment_status' => 'settlement',
+                                'exclude_cancelled' => '1',
+                            ]) }}"
                                 class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
                                 Lihat Laporan
                             </a>
@@ -316,10 +316,10 @@
                             </td>
                             <td class="whitespace-nowrap px-3.5 py-3 text-right">
                                 <a href="{{ route('owner.reports', [
-                                                'category_id' => $category['id'],
-                                                'payment_status' => 'settlement',
-                                                'exclude_cancelled' => '1',
-                                            ]) }}"
+                                    'category_id' => $category['id'],
+                                    'payment_status' => 'settlement',
+                                    'exclude_cancelled' => '1',
+                                ]) }}"
                                     class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
                                     Lihat Laporan
                                 </a>
@@ -356,7 +356,7 @@
                 <tbody class="divide-y divide-garis bg-white">
                     @foreach ($channelSummary as $channel)
                     @php
-                    $channelWidth = min(100, max(0, (float) $channel['percentage']));
+                        $channelWidth = min(100, max(0, (float) $channel['percentage']));
                     @endphp
                     <tr class="hover:bg-kanvas">
                         <td class="px-4 py-3 font-medium text-tinta">{{ $channel['label'] }}</td>
@@ -364,7 +364,7 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-tinta">
                             <span class="inline-flex items-center gap-2">
                                 <span class="hidden h-2 w-16 bg-shibori-muda sm:inline-block" aria-hidden="true">
-                                    <span class="block h-full bg-shibori" @style(['width: ' . $channelWidth . ' %'])></span>
+                                    <span class="block h-full bg-shibori" @style(['width: ' . $channelWidth . '%'])></span>
                                 </span>
                                 <span class="font-medium">{{ number_format($channel['percentage'], 1, ',', '.') }}%</span>
                             </span>
@@ -374,10 +374,10 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-tinta">Rp {{ number_format((int) ($channel['total_pembayaran'] ?? 0), 0, ',', '.') }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             <a href="{{ route('owner.reports', [
-                                        'metode_pemenuhan' => $channel['method_key'],
-                                        'payment_status' => 'settlement',
-                                        'exclude_cancelled' => '1',
-                                    ]) }}"
+                                'metode_pemenuhan' => $channel['method_key'],
+                                'payment_status' => 'settlement',
+                                'exclude_cancelled' => '1',
+                            ]) }}"
                                 class="font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua">
                                 Lihat Laporan
                             </a>

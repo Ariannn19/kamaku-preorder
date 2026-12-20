@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Produk')
+@section('title', 'Manajemen Produk')
 
 @section('content')
 @php
@@ -11,9 +11,9 @@
     {{-- Header Halaman --}}
     <div class="flex flex-col justify-between gap-4 border-b border-garis pb-5 sm:flex-row sm:items-center">
         <div>
-            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Produk</h1>
+            <h1 class="font-serif text-3xl font-semibold tracking-tight text-tinta">Manajemen Produk</h1>
             <p class="mt-1.5 text-sm text-badan">
-                Kelola daftar produk, pantau sisa stok &amp; pesanan, serta atur stok real-time. Kontrol buka/tutup PO berada di halaman Edit Produk.
+                Kelola daftar produk, pantau sisa stok &amp; pesanan, serta atur stok langsung. Kontrol buka/tutup PO berada di halaman Edit Produk.
             </p>
         </div>
         <a href="{{ route('admin.products.create') }}"
@@ -119,32 +119,6 @@
                             $poStatus = $product->po_status;
                             $isOverride = $product->event_id !== null && ($product->tanggal_buka_po !== null || $product->tanggal_tutup_po !== null);
 
-                            if ($product->status_katalog === 'diarsipkan') {
-                                $poNote = 'Diarsipkan admin';
-                                $poNoteClass = 'text-badan';
-                            } elseif (! $product->is_po_open) {
-                                $poNote = 'PO ditutup manual';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->event_id !== null && (! $product->event || ! $product->event->is_po_open)) {
-                                $poNote = 'Event ditutup';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->tanggal_tutup_efektif && now()->gt($product->tanggal_tutup_efektif)) {
-                                $poNote = 'Periode berakhir';
-                                $poNoteClass = 'text-badan';
-                            } elseif ($poStatus === 'coming_soon') {
-                                $poNote = 'Menunggu jadwal buka';
-                                $poNoteClass = 'text-amber-900';
-                            } elseif ($allDetails->isNotEmpty() && ! $hasUnlimited && $totalSisaTerbatas === 0) {
-                                $poNote = 'Semua detail sisa = 0';
-                                $poNoteClass = 'text-red-700';
-                            } elseif ($product->is_general) {
-                                $poNote = 'Auto-open (General)';
-                                $poNoteClass = 'text-badan';
-                            } else {
-                                $poNote = 'Sedang menerima order';
-                                $poNoteClass = 'text-shibori';
-                            }
-
                             $quantityPayloads[$product->id] = [
                                 'id' => $product->id,
                                 'nama_produk' => $product->nama_produk,
@@ -203,14 +177,14 @@
                                     <span class="inline-block border border-garis bg-kanvas px-2.5 py-0.5 text-xs font-semibold text-tinta">
                                         General
                                     </span>
-                                    <div class="mt-1">Selalu buka tanpa batas tanggal</div>
+                                    <div class="mt-1">Tanpa batas waktu</div>
                                 @else
                                     <span class="inline-block border border-shibori bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold text-shibori">
                                         Event: {{ $product->event?->nama_event ?? '-' }}
                                     </span>
                                     @if ($isOverride)
                                         <div class="mt-1 font-semibold text-amber-900">
-                                            Tanggal Khusus (Override)
+                                            Tanggal Khusus
                                         </div>
                                         <div class="mt-0.5 font-mono tabular-nums">
                                             {{ $product->tanggal_buka_efektif ? $product->tanggal_buka_efektif->format('d M Y H:i') : 'Langsung' }}
@@ -218,17 +192,16 @@
                                             {{ $product->tanggal_tutup_efektif ? $product->tanggal_tutup_efektif->format('d M Y H:i') : 'Manual' }}
                                         </div>
                                     @elseif ($product->event)
-                                        <div class="mt-1">
-                                            Ikut tanggal Event
-                                            <div class="mt-0.5 font-mono tabular-nums">
-                                                {{ $product->event->tanggal_mulai?->format('d M Y') }} &ndash; {{ $product->event->tanggal_berakhir?->format('d M Y') }}
-                                            </div>
+                                        <div class="mt-1 font-mono tabular-nums">
+                                            {{ $product->event->tanggal_mulai?->format('d M Y H:i') }}
+                                            &ndash;
+                                            {{ $product->event->tanggal_berakhir?->format('d M Y H:i') }}
                                         </div>
                                     @endif
                                 @endif
                             </td>
 
-                            {{-- Status PO Murni Informasi (Tanpa Toggle) --}}
+                            {{-- Status PO Murni Informasi (Tanpa Subtitle & Tanpa Toggle) --}}
                             <td class="whitespace-nowrap px-4 py-4">
                                 @if ($poStatus === 'open')
                                     <span class="inline-block border border-shibori bg-shibori-muda px-2.5 py-0.5 text-xs font-semibold text-shibori">
@@ -247,7 +220,6 @@
                                         PO Closed
                                     </span>
                                 @endif
-                                <div class="mt-1 text-xs {{ $poNoteClass }}">{{ $poNote }}</div>
                             </td>
 
                             <td class="whitespace-nowrap px-4 py-4">
@@ -277,34 +249,34 @@
                                 @endif
                             </td>
 
-                            <td class="px-6 py-4 text-right">
-                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <td class="whitespace-nowrap px-6 py-4 text-right">
+                                <div class="ml-auto grid w-44 grid-cols-2 gap-1.5">
                                     <button type="button"
                                             onclick="openQuantityModal({{ $product->id }})"
-                                            class="inline-flex min-h-10 items-center border border-shibori bg-shibori-muda px-3 text-xs font-semibold text-shibori transition-colors hover:bg-shibori hover:text-white">
+                                            class="inline-flex h-8 w-full items-center justify-center border border-shibori bg-shibori-muda px-2 text-xs font-semibold text-shibori transition-colors hover:bg-shibori hover:text-white">
                                         Atur Qty
                                     </button>
 
                                     <a href="{{ route('admin.products.edit', $product) }}"
-                                       class="inline-flex min-h-10 items-center border border-garis bg-white px-3 text-xs font-semibold text-tinta transition-colors hover:bg-shibori-muda">
+                                       class="inline-flex h-8 w-full items-center justify-center border border-garis bg-white px-2 text-xs font-semibold text-tinta transition-colors hover:bg-shibori-muda">
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('admin.products.archive', $product) }}" method="POST" class="inline">
+                                    <form action="{{ route('admin.products.archive', $product) }}" method="POST" class="w-full">
                                         @csrf @method('PATCH')
                                         <button type="submit"
-                                                class="inline-flex min-h-10 items-center border border-garis bg-white px-3 text-xs font-semibold text-tinta transition-colors hover:bg-shibori-muda">
+                                                class="inline-flex h-8 w-full items-center justify-center border border-garis bg-white px-2 text-xs font-semibold text-tinta transition-colors hover:bg-kanvas">
                                             {{ $product->status_katalog === 'aktif' ? 'Arsipkan' : 'Aktifkan' }}
                                         </button>
                                     </form>
 
                                     <form action="{{ route('admin.products.destroy', $product) }}"
                                           method="POST"
-                                          class="inline"
+                                          class="w-full"
                                           onsubmit="return confirm('Hapus produk ini? Riwayat pesanan tetap aman.')">
                                         @csrf @method('DELETE')
                                         <button type="submit"
-                                                class="inline-flex min-h-10 items-center border border-red-300 bg-white px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50">
+                                                class="inline-flex h-8 w-full items-center justify-center border border-red-300 bg-white px-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50">
                                             Hapus
                                         </button>
                                     </form>
@@ -330,7 +302,7 @@
     </div>
 </div>
 
-{{-- Modal Atur Sisa Stok Real-Time --}}
+{{-- Modal Atur Sisa Stok --}}
 <div id="quantityModal"
      role="dialog"
      aria-modal="true"
@@ -339,9 +311,9 @@
     <div class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden border border-garis bg-white shadow-xl">
         <div class="flex items-start justify-between gap-4 border-b border-garis bg-shibori-muda px-6 py-4">
             <div>
-                <h2 id="quantityModalTitle" class="font-serif text-lg font-semibold text-tinta">Atur Sisa Stok Real-Time</h2>
+                <h2 id="quantityModalTitle" class="font-serif text-lg font-semibold text-tinta">Atur Sisa Stok</h2>
                 <p class="mt-0.5 text-xs text-badan">
-                    Mode Replace Sisa Stok. Kolom Dipesan mencakup pesanan pending dan lunas.
+                    Isi langsung jumlah sisa stok terbaru. Kolom Dipesan mencakup pesanan yang menunggu pembayaran dan sudah lunas.
                 </p>
             </div>
             <button type="button"
@@ -359,8 +331,7 @@
             <div id="quantityModalBody" class="flex-1 space-y-5 overflow-y-auto px-6 py-5"></div>
 
             <div class="mx-6 mb-4 border border-amber-400 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                <strong>Aturan Validasi:</strong> Jika <em>Tanpa Batas</em> tidak dicentang, sisa stok wajib angka &ge; 0 (<code class="font-mono">0</code> berarti Habis, bukan Unlimited).
-                Dilindungi guard <code class="font-mono">terpakai_awal</code> bila ada pesanan baru masuk saat modal sedang dibuka.
+                <strong>Ketentuan:</strong> Jika <em>Tanpa Batas</em> tidak dicentang, sisa stok wajib diisi angka (minimal 0). Isi 0 jika stok habis. Perubahan tetap aman meskipun ada pesanan baru yang masuk saat jendela ini sedang dibuka.
             </div>
 
             <div class="flex items-center justify-end gap-2 border-t border-garis bg-kanvas px-6 py-4">
@@ -408,7 +379,7 @@
             if (!product) { return; }
 
             lastTrigger = document.activeElement;
-            modalTitle.textContent = 'Atur Sisa Stok Real-Time — ' + product.nama_produk;
+            modalTitle.textContent = 'Atur Sisa Stok - ' + product.nama_produk;
             modalForm.action = product.action;
             modalBody.innerHTML = '';
 
@@ -446,18 +417,15 @@
                         + '</td>'
                         + '<td class="px-3 py-2.5">'
                             + '<input type="hidden" name="details[' + detail.id + '][terpakai_awal]" value="' + detail.dipesan + '">'
-                            + '<div class="flex items-center gap-2">'
-                                + '<input type="number" min="0" step="1" '
-                                + 'aria-label="Sisa stok untuk ' + escHtml(detail.spesifikasi) + '" '
-                                + 'name="details[' + detail.id + '][sisa_quantity]" '
-                                + 'id="modal-sisa-' + detail.id + '" '
-                                + 'value="' + escHtml(sisaVal) + '" '
-                                + 'placeholder="' + (isUnlimited ? 'Tanpa batas' : 'min. 0') + '" '
-                                + (isUnlimited ? 'disabled ' : 'required ')
-                                + 'oninput="updateModalStatus(' + detail.id + ')" '
-                                + 'class="min-h-10 w-24 border border-slate-500 bg-white px-2.5 font-mono text-xs font-semibold tabular-nums text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori disabled:border-garis disabled:bg-kanvas disabled:text-badan">'
-                                + '<span id="modal-hint-' + detail.id + '" class="whitespace-nowrap font-mono text-[11px] text-badan"></span>'
-                            + '</div>'
+                            + '<input type="number" min="0" step="1" '
+                            + 'aria-label="Sisa stok untuk ' + escHtml(detail.spesifikasi) + '" '
+                            + 'name="details[' + detail.id + '][sisa_quantity]" '
+                            + 'id="modal-sisa-' + detail.id + '" '
+                            + 'value="' + escHtml(sisaVal) + '" '
+                            + 'placeholder="' + (isUnlimited ? 'Tanpa batas' : 'min. 0') + '" '
+                            + (isUnlimited ? 'disabled ' : 'required ')
+                            + 'oninput="updateModalStatus(' + detail.id + ')" '
+                            + 'class="min-h-10 w-36 min-w-[8.5rem] border border-slate-500 bg-white px-2.5 font-mono text-xs font-semibold tabular-nums text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori disabled:border-garis disabled:bg-kanvas disabled:text-badan">'
                             + (errMsg ? '<div class="mt-1 text-[11px] font-medium text-red-700">' + escHtml(errMsg) + '</div>' : '')
                         + '</td>'
                         + '<td class="px-3 py-2.5 text-right">'
@@ -473,7 +441,7 @@
                             + '<th scope="col" class="px-3 py-2">Harga Aktif</th>'
                             + '<th scope="col" class="px-3 py-2">Dipesan</th>'
                             + '<th scope="col" class="px-3 py-2 text-center">Tanpa Batas</th>'
-                            + '<th scope="col" class="px-3 py-2">Sisa Stok (Replace)</th>'
+                            + '<th scope="col" class="min-w-[9.5rem] px-3 py-2">Sisa Stok</th>'
                             + '<th scope="col" class="px-3 py-2 text-right">Status</th>'
                         + '</tr>'
                     + '</thead>'
@@ -514,19 +482,14 @@
         };
 
         window.updateModalStatus = function (detailId) {
-            var row = document.querySelector('[data-detail-row="' + detailId + '"]');
             var input = document.getElementById('modal-sisa-' + detailId);
             var badge = document.getElementById('modal-badge-' + detailId);
-            var hint = document.getElementById('modal-hint-' + detailId);
-            var dipesan = Number(row.dataset.dipesan || 0);
 
             input.classList.remove('border-red-300', 'bg-red-50', 'text-red-700');
 
             if (input.disabled) {
                 badge.className = 'inline-block whitespace-nowrap border border-shibori bg-shibori-muda px-2 py-0.5 text-[11px] font-semibold text-shibori';
-                badge.textContent = 'Unlimited';
-                hint.className = 'whitespace-nowrap font-mono text-[11px] text-badan';
-                hint.textContent = 'DB qty = NULL';
+                badge.textContent = 'Tanpa Batas';
                 return;
             }
 
@@ -534,8 +497,6 @@
             if (raw === '') {
                 badge.className = 'inline-block whitespace-nowrap border border-garis bg-kanvas px-2 py-0.5 text-[11px] font-medium text-badan';
                 badge.textContent = 'Wajib isi';
-                hint.className = 'whitespace-nowrap font-mono text-[11px] text-badan';
-                hint.textContent = 'min. 0';
                 return;
             }
 
@@ -544,19 +505,13 @@
                 input.classList.add('border-red-300', 'bg-red-50', 'text-red-700');
                 badge.className = 'inline-block whitespace-nowrap border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700';
                 badge.textContent = 'Tidak valid';
-                hint.className = 'whitespace-nowrap font-mono text-[11px] font-semibold text-red-700';
-                hint.textContent = 'min. 0';
             } else if (sisa === 0) {
                 input.classList.add('border-red-300', 'bg-red-50', 'text-red-700');
                 badge.className = 'inline-block whitespace-nowrap border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700';
                 badge.textContent = 'Habis';
-                hint.className = 'whitespace-nowrap font-mono text-[11px] font-semibold text-red-700';
-                hint.textContent = '0 = Habis';
             } else {
                 badge.className = 'inline-block whitespace-nowrap border border-shibori bg-shibori-muda px-2 py-0.5 text-[11px] font-semibold text-shibori';
                 badge.textContent = 'Tersedia';
-                hint.className = 'whitespace-nowrap font-mono text-[11px] text-badan';
-                hint.textContent = 'DB qty = ' + (dipesan + sisa);
             }
         };
 

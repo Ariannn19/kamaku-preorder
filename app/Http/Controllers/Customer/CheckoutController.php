@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Models\CartItem;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -21,13 +22,75 @@ class CheckoutController extends Controller
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $cartItems = session('cart', []);
-        if (empty($cartItems)) {
+        $userId = $request->user()->id;
+        $rawCartRows = CartItem::with('variantDetail.variant.product.event')
+            ->where('user_id', $userId)
+            ->orderBy('id')
+            ->get();
+
+        if ($rawCartRows->isEmpty()) {
+            session()->forget('checkout_selected_items');
+
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Keranjang belanja masih kosong. Pilih produk terlebih dahulu sebelum checkout.');
         }
 
-        $userAddresses = UserAddress::where('user_id', $request->user()->id)
+        $requestedIds = $request->has('selected_items')
+            ? array_values(array_unique(array_map('intval', (array) $request->input('selected_items', []))))
+            : (array) session('checkout_selected_items', []);
+
+        if (! empty($requestedIds)) {
+            $selectedRows = $rawCartRows->whereIn('product_variant_detail_id', $requestedIds)->values();
+            if ($selectedRows->isEmpty()) {
+                session()->forget('checkout_selected_items');
+
+                return redirect()->route('customer.cart.index')
+                    ->with('error', 'Item yang dipilih sudah tidak ada di keranjang. Silakan pilih ulang.');
+            }
+        } else {
+            $selectedRows = $rawCartRows;
+        }
+
+        session([
+            'checkout_selected_items' => $selectedRows
+                ->pluck('product_variant_detail_id')
+                ->map(fn ($id): int => (int) $id)
+                ->values()
+                ->all(),
+        ]);
+
+        $cartItems = [];
+        foreach ($selectedRows as $row) {
+            $detail = $row->variantDetail;
+            $variant = $detail?->variant;
+            $product = $variant?->product;
+            if (! $detail || ! $variant || ! $product) {
+                return redirect()->route('customer.cart.index')
+                    ->with('error', 'Sebagian item di keranjang sudah tidak tersedia. Silakan periksa kembali keranjang kamu sebelum checkout.');
+            }
+
+            $hargaAsli = (int) $detail->harga_asli;
+            $hargaSatuan = ($detail->harga_promo !== null && (int) $detail->harga_promo < $hargaAsli)
+                ? (int) $detail->harga_promo
+                : $hargaAsli;
+
+            $cartItems[$detail->id] = [
+                'detail_id' => $detail->id,
+                'variant_id' => $variant->id,
+                'product_id' => $product->id,
+                'nama_produk' => $product->nama_produk,
+                'nama_varian' => $variant->nama_varian,
+                'spesifikasi' => $detail->spesifikasi,
+                'harga_asli' => $hargaAsli,
+                'harga_satuan' => $hargaSatuan,
+                'berat_gram' => (int) $detail->berat_gram,
+                'qty' => max(1, (int) $row->qty),
+                'gambar' => $variant->foto_varian ?? $product->foto_produk,
+                'event_nama' => $product->event?->nama_event,
+            ];
+        }
+
+        $userAddresses = UserAddress::where('user_id', $userId)
             ->orderByDesc('is_default')
             ->latest()
             ->get();
@@ -71,6 +134,12 @@ class CheckoutController extends Controller
         $hasMultipleEvents = $eventIds->count() > 1;
         $hasMixedEventAndGeneral = $eventIds->isNotEmpty() && $hasGeneral;
         $hasMixedCart = $hasMultipleEvents || $hasMixedEventAndGeneral;
+
+        if ($hasMixedCart) {
+            return redirect()->route('customer.cart.index')
+                ->with('error', 'Checkout hanya bisa untuk produk dari event yang sama atau sesama produk General. Centang salah satu grup terlebih dahulu.');
+        }
+
         $canUseOts = ! $hasMixedCart;
 
         $eventNames = $eventIds->isNotEmpty()
@@ -100,7 +169,6 @@ class CheckoutController extends Controller
             return (int) $detail->berat_gram * $qty;
         });
 
-        // Nilai awal 0 sampai customer memilih alamat & layanan kurir real-time
         $ongkosKirim = 0;
         $adminFeeFlat = max(0, (int) config('midtrans.admin_fee_flat', 0));
         $adminFeePercent = max(0.0, (float) config('midtrans.admin_fee_percent', 0));
@@ -125,10 +193,30 @@ class CheckoutController extends Controller
 
     public function store(Request $request, RajaOngkirService $rajaOngkir): RedirectResponse
     {
-        $cart = session('cart', []);
-        if (empty($cart)) {
+        $user = $request->user();
+        $selectedIds = array_values(array_unique(array_map('intval', (array) session('checkout_selected_items', []))));
+
+        $cartQuery = CartItem::with('variantDetail.variant.product')
+            ->where('user_id', $user->id);
+
+        if (! empty($selectedIds)) {
+            $cartQuery->whereIn('product_variant_detail_id', $selectedIds);
+        }
+
+        $cartRows = $cartQuery->orderBy('product_variant_detail_id')->get();
+        if ($cartRows->isEmpty()) {
+            session()->forget('checkout_selected_items');
+
             return redirect()->route('customer.cart.index')
-                ->with('error', 'Keranjang belanja masih kosong.');
+                ->with('error', 'Keranjang belanja masih kosong atau item yang dipilih sudah tidak tersedia.');
+        }
+
+        $cart = [];
+        foreach ($cartRows as $row) {
+            $cart[(int) $row->product_variant_detail_id] = [
+                'qty' => max(1, (int) $row->qty),
+                'nama_produk' => $row->variantDetail?->variant?->product?->nama_produk ?? 'Produk',
+            ];
         }
 
         $validated = $request->validate([
@@ -142,11 +230,9 @@ class CheckoutController extends Controller
             'layanan_kurir.required_if' => 'Pilih layanan kurir terlebih dahulu (mis. REG / EZ / Pos Reguler).',
         ]);
 
-        $user = $request->user();
         $metode = $validated['metode_pemenuhan'];
         $address = null;
 
-        // Urutkan ID detail untuk mencegah database deadlock saat transaksi bersamaan (FIFO)
         ksort($cart);
         $detailIds = array_map('intval', array_keys($cart));
 
@@ -156,7 +242,6 @@ class CheckoutController extends Controller
         $layananKurir = null;
         $estimasiPengiriman = null;
 
-        // Validasi ongkir real-time di luar DB::transaction() agar tidak menahan lockForUpdate
         if ($metode === 'ekspedisi') {
             $address = UserAddress::where('user_id', $user->id)
                 ->findOrFail($validated['user_address_id']);
@@ -308,9 +393,9 @@ class CheckoutController extends Controller
                 $uniqueEventIds = $eventIds->unique()->values();
                 $isMixedCart = $uniqueEventIds->count() > 1 || ($uniqueEventIds->isNotEmpty() && $hasGeneral);
 
-                if ($metode === 'ots_event' && $isMixedCart) {
+                if ($isMixedCart) {
                     throw ValidationException::withMessages([
-                        'metode_pemenuhan' => 'Keranjang mencampur produk beda event atau Event dengan Katalog General. Pisahkan pesanan untuk pengambilan di Booth OTS, atau pilih pengiriman Ekspedisi.',
+                        'cart' => 'Checkout hanya bisa untuk produk dari event yang sama atau sesama produk General. Centang salah satu grup terlebih dahulu.',
                     ]);
                 }
 
@@ -362,7 +447,6 @@ class CheckoutController extends Controller
                         'subtotal_item' => $entry['subtotal_item'],
                     ]);
 
-                    // Kunci alokasi stok PO secara FIFO (termasuk Tanpa Batas agar angka Dipesan akurat)
                     $lockedDetail->increment('quantity_terpakai', $entry['qty']);
                 }
 
@@ -373,6 +457,10 @@ class CheckoutController extends Controller
                     'status_baru' => 'menunggu_pembayaran',
                     'keterangan' => 'Pesanan dibuat oleh pelanggan. Stok detail produk dikunci sementara selama 1 jam menunggu pembayaran.',
                 ]);
+
+                CartItem::where('user_id', $user->id)
+                    ->whereIn('product_variant_detail_id', $detailIds)
+                    ->delete();
 
                 return $order;
             });
@@ -385,7 +473,7 @@ class CheckoutController extends Controller
             throw $e;
         }
 
-        session()->forget('cart');
+        session()->forget('checkout_selected_items');
 
         try {
             if (config('midtrans.server_key')) {
