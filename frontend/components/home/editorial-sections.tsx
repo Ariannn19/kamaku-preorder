@@ -23,35 +23,13 @@ const PO_STEPS = [
   },
 ];
 
-export function CategoryStrip({ products }: { products: HomeProduct[] }) {
-  const kategori = new Map<string, string>();
-  for (const product of products) {
-    for (const item of product.categories) {
-      if (!kategori.has(item.slug)) {
-        kategori.set(item.slug, item.nama_kategori);
-      }
-    }
-  }
-
-  if (kategori.size === 0) {
-    return null;
-  }
-
+export function CategoryStrip(_props: { products?: HomeProduct[] }) {
+  void _props;
   return (
-    <nav aria-label="Kategori produk" className="bg-shibori-tua">
-      <ul className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-2 sm:px-6 lg:px-8">
-        {Array.from(kategori.entries()).map(([slug, nama]) => (
-          <li key={slug}>
-            <Link
-              href={`/products?kategori=${encodeURIComponent(slug)}`}
-              className="inline-flex min-h-11 items-center text-base text-white underline-offset-4 hover:underline focus-visible:outline-white"
-            >
-              {nama}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <div
+      aria-hidden="true"
+      className="h-12 w-full bg-shibori-tua sm:h-14"
+    />
   );
 }
 
@@ -68,7 +46,7 @@ export function PoFlowSection() {
             id="judul-alur-po"
             className="font-serif text-4xl font-medium text-tinta sm:text-5xl"
           >
-            Dibuat Terukur, Tanpa Produksi Berlebih
+            Cara Pesan
           </h2>
           <span aria-hidden="true" className="mt-4 block h-0.5 w-14 bg-shibori" />
           <p className="mt-6 text-base leading-relaxed text-badan">
@@ -126,7 +104,7 @@ export function BrandStatement() {
             href="/tentang-kami"
             className="self-start text-sm font-medium text-white underline underline-offset-4 hover:text-shibori-muda focus-visible:outline-white"
           >
-            Baca profil & program pelatihan ABK →
+            Baca profil &amp; program pelatihan ABK →
           </Link>
           <div className="flex flex-wrap gap-3">
             <Link

@@ -5,9 +5,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "Tentang Kami & Pelatihan ABK | KamaKu",
+  title: "Tentang Kami & Pelatihan | KamaKu",
   description:
-    "Mengenal perjalanan KamaKu Bandung, filosofi batik shibori ramah lingkungan, dan program pelatihan inklusif bersama anak berkebutuhan khusus.",
+    "Profil resmi Kamaku beserta filosofi brand, misi sosial bersama penyandang disabilitas Down Syndrome, dan program pelatihan seni kain yang inklusif.",
 };
 
 interface BrandPillar {
@@ -27,33 +27,33 @@ interface DocumentationPhoto {
 const BRAND_PILLARS: BrandPillar[] = [
   {
     number: "01",
-    title: "Material Ramah Lingkungan",
+    title: "Kesetiaan & Kepercayaan",
     description:
-      "Alat dan bahan dipilih secara sadar agar aman digunakan, nyaman dikenakan, dan lebih bertanggung jawab terhadap lingkungan.",
+      "Warna biru dan filosofi bunga Alstroemeria menjadi simbol persahabatan setia, kehangatan hubungan, serta kepercayaan yang terus dijaga bersama pelanggan, mitra, dan komunitas.",
   },
   {
     number: "02",
-    title: "Produksi Terukur (Pre-Order)",
+    title: "Inklusivitas & Pemberdayaan",
     description:
-      "Setiap koleksi dibuat terbatas sesuai jadwal PO di workshop Bandung untuk menjaga ketelitian tangan dan menghindari produksi berlebih.",
+      "Melalui pelatihan seni kain bersama penyandang disabilitas Down Syndrome, Kamaku memberi ruang untuk mengekspresikan kreativitas, bakat, serta menumbuhkan rasa percaya diri.",
   },
   {
     number: "03",
-    title: "Pemberdayaan Inklusif",
+    title: "Karya Berdampak Positif",
     description:
-      "Sebagian kain dan busana dikerjakan bersama pengrajin lokal serta penyandang disabilitas, termasuk Down Syndrome.",
+      "Setiap produk lahir dari kerja keras dan dedikasi—menghadirkan desain unik sekaligus mendukung gerakan sosial yang berdampak nyata bagi lingkungan sekitar.",
   },
 ];
 
-// Isi imageUrl dengan path lokal setelah foto disimpan di frontend/public/images/
+// Isi imageUrl dengan path lokal setelah foto profil disimpan di frontend/public/images/tentang-kami/
 const PROFIL_MEDIA = {
   imageUrl: null as string | null,
   // Contoh setelah tersedia: "/images/tentang-kami/profil-kamaku.jpg"
-  alt: "Aktivitas produksi batik shibori di workshop KamaKu Bandung",
-  placeholderLabel: "Foto profil workshop segera hadir",
+  alt: "Perancang Kamaku bersama para model yang mengenakan koleksi busana batik shibori biru di atas panggung",
+  placeholderLabel: "Foto profil Kamaku segera hadir",
 };
 
-// Setelah foto dari kamaku.id/pelatihan/ diunduh ke frontend/public/images/pelatihan/,
+// Setelah 3 foto dari kamaku.id/pelatihan/ diunduh ke frontend/public/images/pelatihan/,
 // isi imageUrl masing-masing item dengan path lokalnya.
 const PELATIHAN_PHOTOS: DocumentationPhoto[] = [
   {
@@ -62,7 +62,7 @@ const PELATIHAN_PHOTOS: DocumentationPhoto[] = [
     caption: "Peserta berfoto bersama hasil kain shibori biru",
     // Contoh: "/images/pelatihan/pelatihan-1.jpg"
     imageUrl: null,
-    alt: "Peserta pelatihan KamaKu berfoto bersama sambil memegang kain shibori biru",
+    alt: "Peserta pelatihan Kamaku berfoto bersama sambil memegang kain shibori biru",
   },
   {
     id: "pelatihan-2",
@@ -78,7 +78,7 @@ const PELATIHAN_PHOTOS: DocumentationPhoto[] = [
     caption: "Kegiatan luar ruang bersama anak-anak dan pendamping",
     // Contoh: "/images/pelatihan/pelatihan-3.jpg"
     imageUrl: null,
-    alt: "Foto bersama peserta pelatihan inklusif KamaKu beserta hasil karya kain shibori",
+    alt: "Foto bersama peserta pelatihan inklusif Kamaku beserta hasil karya kain shibori",
   },
 ];
 
@@ -86,17 +86,17 @@ const PELATIHAN_HIGHLIGHTS = [
   {
     title: "Ramah Anak & Berbagai Usia",
     description:
-      "Menggunakan alat dan material ramah lingkungan sehingga nyaman dan aman untuk peserta anak-anak dari berbagai usia.",
+      "Dirancang dengan alat dan material ramah lingkungan sehingga ideal dan nyaman untuk anak-anak dari berbagai usia.",
   },
   {
-    title: "Keterampilan & Pengetahuan Praktis",
+    title: "Keterampilan & Pengetahuan",
     description:
-      "Dirancang agar peserta memperoleh ilmu bermanfaat sekaligus mengasah keterampilan melalui praktik langsung.",
+      "Berfokus pada penyampaian ilmu yang bermanfaat untuk meningkatkan keterampilan dan pengetahuan setiap peserta.",
   },
   {
     title: "Terbuka bagi Penyandang Disabilitas",
     description:
-      "Menghadirkan lingkungan belajar yang inklusif dan mendukung perkembangan setiap peserta tanpa terkecuali.",
+      "Menyediakan lingkungan belajar yang inklusif dan mendukung perkembangan seluruh peserta secara menyeluruh.",
   },
 ];
 
@@ -104,7 +104,7 @@ export default function TentangKamiPage() {
   const whatsapp = process.env.NEXT_PUBLIC_KAMAKU_WHATSAPP?.trim() || null;
   const whatsappHref = whatsapp
     ? `https://wa.me/${whatsapp.replace(/\D+/g, "")}?text=${encodeURIComponent(
-        "Halo KamaKu, saya ingin mengetahui informasi lebih lanjut tentang program pelatihan batik shibori."
+        "Halo Kamaku, saya ingin mengetahui informasi lebih lanjut tentang program pelatihan."
       )}`
     : null;
   const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -144,12 +144,12 @@ export default function TentangKamiPage() {
               id="judul-tentang-kami"
               className="mt-4 font-serif text-4xl leading-tight font-medium text-white sm:text-5xl lg:text-6xl"
             >
-              Tentang KamaKu
+              Tentang Kami
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-shibori-muda">
-              Batik shibori kontemporer dari Bandung yang memadukan bahan ramah
-              lingkungan, produksi terukur pre-order, dan kolaborasi inklusif
-              sejak 2021.
+              Mengenal filosofi warna biru dan nilai Alstroemeria di balik
+              Kamaku, serta program pelatihan inklusif yang memberdayakan
+              komunitas.
             </p>
           </div>
 
@@ -158,7 +158,7 @@ export default function TentangKamiPage() {
               href="#pelatihan-abk"
               className={buttonVariants({ variant: "inverse", size: "lg" })}
             >
-              <span>Lihat Pelatihan ABK</span>
+              <span>Lihat Pelatihan</span>
               <ArrowRight className="size-4" />
             </a>
             <Link
@@ -174,78 +174,23 @@ export default function TentangKamiPage() {
         </div>
       </section>
 
-      {/* Section 1: Profil KamaKu */}
+      {/* Section 1: Profil Kamaku */}
       <section
         id="profil"
         aria-labelledby="judul-profil-kamaku"
         className="scroll-mt-32 bg-white sm:scroll-mt-28"
       >
         <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-16">
-            <div className="lg:col-span-6">
-              <p className="text-xs font-medium tracking-wider text-shibori uppercase">
-                Profil KamaKu
-              </p>
-              <h2
-                id="judul-profil-kamaku"
-                className="mt-3 font-serif text-3xl leading-tight font-medium text-tinta sm:text-4xl lg:text-5xl"
-              >
-                Kain tradisional, bahan ramah lingkungan, dikerjakan bersama.
-              </h2>
-              <span
-                aria-hidden="true"
-                className="mt-4 block h-0.5 w-14 bg-shibori"
-              />
-
-              <div className="mt-6 space-y-4 text-base leading-relaxed text-badan">
-                <p>
-                  KamaKu didirikan pada tahun 2021 di Bandung oleh{" "}
-                  <strong className="font-medium text-tinta">
-                    Ratri Werdiningsih Kalungsari
-                  </strong>
-                  , seorang desainer berlatar belakang Desain Interior dan
-                  Fashion Bisnis.
-                </p>
-                <p>
-                  Setiap koleksi shibori dihadirkan dalam siluet harian maupun
-                  edisi khusus event dengan sistem pre-order, sehingga kualitas
-                  tiap helai kain terjaga tanpa menumpuk stok berlebih. Lebih
-                  dari sekadar busana, sebagian kain dan karya KamaKu dikerjakan
-                  bersama pengrajin lokal serta penyandang disabilitas, termasuk
-                  teman-teman Down Syndrome.
-                </p>
-              </div>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-garis pt-6 text-sm text-badan">
-                <div className="flex items-start gap-2">
-                  <MapPin
-                    className="mt-0.5 size-4 shrink-0 text-shibori"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="font-medium text-tinta">Workshop Bandung</p>
-                    <p>Jl. Riau No. 114, Bandung</p>
-                  </div>
-                </div>
-                <a
-                  href={mapsHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua"
-                >
-                  Buka di Google Maps
-                </a>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <div className="aspect-[4/3] w-full overflow-hidden border border-garis bg-shibori-muda">
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-14">
+            {/* Foto di kiri (selaras dengan kamaku.id/profil/) */}
+            <div className="lg:col-span-5">
+              <div className="aspect-square w-full overflow-hidden border border-garis bg-shibori-muda">
                 {PROFIL_MEDIA.imageUrl ? (
                   <img
                     src={PROFIL_MEDIA.imageUrl}
                     alt={PROFIL_MEDIA.alt}
                     width={960}
-                    height={720}
+                    height={960}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -261,9 +206,89 @@ export default function TentangKamiPage() {
                 )}
               </div>
             </div>
+
+            {/* Teks Profil di kanan */}
+            <div className="lg:col-span-7">
+              <p className="text-xs font-medium tracking-wider text-shibori uppercase">
+                Profil
+              </p>
+              <h2
+                id="judul-profil-kamaku"
+                className="mt-2 font-serif text-3xl leading-tight font-medium text-tinta sm:text-4xl"
+              >
+                Kamaku
+              </h2>
+              <span
+                aria-hidden="true"
+                className="mt-4 block h-0.5 w-14 bg-shibori"
+              />
+
+              <div className="mt-6 space-y-4 text-base leading-relaxed text-badan">
+                <p>
+                  Kamaku hadir dengan membawa filosofi yang mendalam, di mana
+                  setiap elemen dalam brand kami memiliki cerita dan makna.
+                  Warna biru, yang menjadi salah satu warna utama dalam
+                  identitas Kamaku, bukan sekadar pilihan estetika. Biru
+                  melambangkan kesetiaan dan kepercayaan, dua nilai yang menjadi
+                  fondasi hubungan yang kami bangun dengan pelanggan, mitra, dan
+                  komunitas kami.
+                </p>
+                <p>
+                  Seperti Alstroemeria, bunga yang dikenal akan simbolisme
+                  persahabatan yang setia dan saling percaya, Kamaku juga ingin
+                  tumbuh sebagai brand yang diakui atas kehangatan dalam
+                  hubungan dan kepercayaan yang terjaga. Kami percaya bahwa
+                  kesetiaan dan kepercayaan adalah kunci untuk membangun ikatan
+                  yang kuat, baik dalam bisnis maupun dalam kehidupan
+                  sehari-hari.
+                </p>
+                <p>
+                  Namun, Kamaku lebih dari sekadar merek fashion. Kami memiliki
+                  misi sosial yang kuat untuk menginspirasi dan memberdayakan
+                  komunitas. Melalui program pelatihan seni kain, kami
+                  melibatkan penyandang disabilitas Down Syndrome, memberi
+                  mereka sarana untuk mengekspresikan kreativitas dan bakat
+                  mereka. Program ini tidak hanya membantu mereka mengembangkan
+                  keterampilan artistik tetapi juga meningkatkan rasa percaya
+                  diri dan kebanggaan diri.
+                </p>
+                <p>
+                  Setiap produk Kamaku adalah hasil dari kerja keras dan
+                  dedikasi, menjadikannya bukan hanya sekadar pakaian, tetapi
+                  juga simbol dari inklusivitas dan pemberdayaan. Dengan memilih
+                  Kamaku, Anda tidak hanya mendapatkan produk berkualitas tinggi
+                  dengan desain yang unik, tetapi juga mendukung gerakan sosial
+                  yang berdampak positif.
+                </p>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-garis pt-6 text-sm text-badan">
+                <div className="flex items-start gap-2">
+                  <MapPin
+                    className="mt-0.5 size-4 shrink-0 text-shibori"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-medium text-tinta">Workshop Bandung</p>
+                    <p>
+                      Didirikan 2021 oleh Ratri Werdiningsih Kalungsari · Jl.
+                      Riau No. 114, Bandung
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-shibori underline underline-offset-4 hover:text-shibori-tua"
+                >
+                  Buka di Google Maps
+                </a>
+              </div>
+            </div>
           </div>
 
-          {/* 3 Pilar KamaKu */}
+          {/* 3 Nilai Inti Kamaku */}
           <ol className="mt-16 grid gap-10 border-t border-garis pt-14 md:grid-cols-3 md:gap-0">
             {BRAND_PILLARS.map((pillar) => (
               <li
@@ -285,7 +310,7 @@ export default function TentangKamiPage() {
         </div>
       </section>
 
-      {/* Section 2: Kampanye Pelatihan ABK */}
+      {/* Section 2: Kampanye Pelatihan */}
       <section
         id="pelatihan-abk"
         aria-labelledby="judul-pelatihan-abk"
@@ -294,20 +319,20 @@ export default function TentangKamiPage() {
         <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
           <div className="max-w-3xl">
             <span className="inline-block border border-shibori/30 bg-white px-2.5 py-1 text-xs font-medium text-shibori-tua">
-              Kampanye Inklusif
+              Pelatihan &amp; Kampanye Inklusif
             </span>
             <h2
               id="judul-pelatihan-abk"
               className="mt-4 font-serif text-3xl leading-tight font-medium text-tinta sm:text-4xl lg:text-5xl"
             >
-              Pelatihan Batik Shibori untuk Anak & Penyandang Disabilitas
+              Pelatihan
             </h2>
             <span
               aria-hidden="true"
               className="mt-4 block h-0.5 w-14 bg-shibori"
             />
             <p className="mt-6 text-base leading-relaxed text-badan">
-              Pelatihan di KamaKu dirancang dengan alat dan material ramah
+              Pelatihan di Kamaku dirancang dengan alat dan material ramah
               lingkungan, menjadikannya ideal untuk anak-anak dari berbagai
               usia. Fokus pelatihan ini adalah pada penyampaian ilmu yang
               bermanfaat untuk meningkatkan keterampilan dan pengetahuan
@@ -317,10 +342,10 @@ export default function TentangKamiPage() {
             </p>
           </div>
 
-          {/* Grid 3 Foto Dokumentasi Pelatihan (Placeholder siap isi) */}
+          {/* Grid 3 Foto Dokumentasi Pelatihan (selaras dengan kamaku.id/pelatihan/) */}
           <div className="mt-12 grid gap-4 sm:grid-cols-3 sm:gap-6">
             {PELATIHAN_PHOTOS.map((photo) => (
-              <figure key={photo.id} className="bg-white border border-garis">
+              <figure key={photo.id} className="border border-garis bg-white">
                 <div className="aspect-square w-full overflow-hidden bg-shibori-muda">
                   {photo.imageUrl ? (
                     <img
@@ -375,12 +400,12 @@ export default function TentangKamiPage() {
           <div className="mt-12 flex flex-col justify-between gap-6 border border-shibori-tua bg-shibori-tua p-6 text-white sm:p-8 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
               <h3 className="font-serif text-2xl font-medium text-white">
-                Tertarik Berkolaborasi atau Mengenal Karya KamaKu?
+                Tertarik Berkolaborasi atau Mengenal Karya Kamaku?
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-shibori-muda">
-                Hubungi tim KamaKu untuk pertanyaan seputar kegiatan pelatihan
-                atau jelajahi koleksi pre-order yang mendukung proses berkarya
-                kami.
+                Hubungi tim kami untuk informasi seputar kegiatan pelatihan atau
+                jelajahi koleksi pre-order yang turut mendukung gerakan
+                inklusivitas dan pemberdayaan.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

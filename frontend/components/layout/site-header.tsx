@@ -41,6 +41,9 @@ interface SessionResponse {
   csrf_token?: string;
 }
 
+const LOGOUT_BUTTON_CLASS =
+  "border-red-300 bg-red-50 text-red-700 hover:border-red-400 hover:bg-red-100 hover:text-red-800 focus-visible:outline-red-600";
+
 function buildNavItems(
   pathname: string,
   tipeParam: string,
@@ -61,7 +64,7 @@ function buildNavItems(
       href: "/products?tipe=event",
       active: isEventActive,
     },
-    { label: "Cara PO", href: "/#alur-po", active: false },
+    { label: "Cara Pesan", href: "/#alur-po", active: false },
     { label: "Tentang Kami", href: "/tentang-kami", active: isTentangActive },
   ];
 }
@@ -116,15 +119,17 @@ function NavLinkItem({
 
 function DesktopNavLinks({
   items,
+  showKeranjang,
   onLinkClick,
 }: {
   items: NavItem[];
+  showKeranjang: boolean;
   onLinkClick: (event: React.MouseEvent<HTMLAnchorElement>, item: NavItem) => void;
 }) {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="hidden items-stretch gap-7 self-stretch md:flex"
+      className="hidden items-stretch gap-5 self-stretch md:flex lg:gap-7"
     >
       {items.map((item) => (
         <NavLinkItem
@@ -132,22 +137,32 @@ function DesktopNavLinks({
           item={item}
           onClick={onLinkClick}
           className={cn(
-            "flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors hover:text-shibori",
+            "flex min-h-11 items-center border-b-2 whitespace-nowrap text-sm font-medium transition-colors hover:text-shibori",
             item.active
               ? "border-shibori text-shibori"
               : "border-transparent text-badan"
           )}
         />
       ))}
+      {showKeranjang && (
+        <a
+          href={laravelPath("/customer/keranjang")}
+          className="flex min-h-11 items-center border-b-2 border-transparent whitespace-nowrap text-sm font-medium text-badan transition-colors hover:text-shibori"
+        >
+          Keranjang
+        </a>
+      )}
     </nav>
   );
 }
 
 function DesktopNavWithParams({
   pathname,
+  showKeranjang,
   onLinkClick,
 }: {
   pathname: string;
+  showKeranjang: boolean;
   onLinkClick: (event: React.MouseEvent<HTMLAnchorElement>, item: NavItem) => void;
 }) {
   const searchParams = useSearchParams();
@@ -156,14 +171,24 @@ function DesktopNavWithParams({
     searchParams.get("tipe") ?? "",
     searchParams.get("event") ?? ""
   );
-  return <DesktopNavLinks items={items} onLinkClick={onLinkClick} />;
+  return (
+    <DesktopNavLinks
+      items={items}
+      showKeranjang={showKeranjang}
+      onLinkClick={onLinkClick}
+    />
+  );
 }
 
 function MobileNavLinks({
   items,
+  showKeranjang,
+  onKeranjangClick,
   onLinkClick,
 }: {
   items: NavItem[];
+  showKeranjang: boolean;
+  onKeranjangClick: () => void;
   onLinkClick: (event: React.MouseEvent<HTMLAnchorElement>, item: NavItem) => void;
 }) {
   return (
@@ -179,15 +204,28 @@ function MobileNavLinks({
           )}
         />
       ))}
+      {showKeranjang && (
+        <a
+          href={laravelPath("/customer/keranjang")}
+          onClick={onKeranjangClick}
+          className="flex min-h-11 items-center text-base font-medium text-tinta hover:text-shibori"
+        >
+          Keranjang
+        </a>
+      )}
     </nav>
   );
 }
 
 function MobileNavWithParams({
   pathname,
+  showKeranjang,
+  onKeranjangClick,
   onLinkClick,
 }: {
   pathname: string;
+  showKeranjang: boolean;
+  onKeranjangClick: () => void;
   onLinkClick: (event: React.MouseEvent<HTMLAnchorElement>, item: NavItem) => void;
 }) {
   const searchParams = useSearchParams();
@@ -196,7 +234,14 @@ function MobileNavWithParams({
     searchParams.get("tipe") ?? "",
     searchParams.get("event") ?? ""
   );
-  return <MobileNavLinks items={items} onLinkClick={onLinkClick} />;
+  return (
+    <MobileNavLinks
+      items={items}
+      showKeranjang={showKeranjang}
+      onKeranjangClick={onKeranjangClick}
+      onLinkClick={onLinkClick}
+    />
+  );
 }
 
 export function SiteHeader() {
@@ -392,6 +437,8 @@ export function SiteHeader() {
   const activeUser = authState.status === "authenticated" ? authState.user : null;
   const roleAction = activeUser ? getRoleAction(activeUser.role) : null;
   const isCustomer = activeUser?.role === "customer";
+  // Ubah ke `!activeUser || isCustomer` jika Keranjang ingin terlihat juga sebelum login
+  const showKeranjang = isCustomer;
 
   return (
     <div className="sticky top-0 z-40">
@@ -401,7 +448,7 @@ export function SiteHeader() {
 
       <header className="border-b border-garis bg-white">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-10">
+          <div className="flex items-center gap-8 lg:gap-10">
             <Link
               href="/"
               onClick={() => {
@@ -416,12 +463,14 @@ export function SiteHeader() {
               fallback={
                 <DesktopNavLinks
                   items={fallbackItems}
+                  showKeranjang={showKeranjang}
                   onLinkClick={(e, item) => handleNavClick(e, item, false)}
                 />
               }
             >
               <DesktopNavWithParams
                 pathname={pathname}
+                showKeranjang={showKeranjang}
                 onLinkClick={(e, item) => handleNavClick(e, item, false)}
               />
             </Suspense>
@@ -462,23 +511,31 @@ export function SiteHeader() {
                     {activeUser.name}
                   </a>
                 ) : (
-                  <span className="max-w-[140px] truncate px-2 text-sm font-medium text-tinta">
-                    {activeUser.name}
-                  </span>
+                  <>
+                    <span className="max-w-[140px] truncate px-2 text-sm font-medium text-tinta">
+                      {activeUser.name}
+                    </span>
+                    <a
+                      href={roleAction.href}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "sm",
+                      })}
+                    >
+                      {roleAction.label}
+                    </a>
+                  </>
                 )}
-                <a
-                  href={roleAction.href}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  {roleAction.label}
-                </a>
                 <button
                   type="button"
                   disabled={loggingOut}
                   onClick={() => handleLogout(false)}
-                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    LOGOUT_BUTTON_CLASS
+                  )}
                 >
-                  {loggingOut ? "Keluar..." : "Keluar"}
+                  {loggingOut ? "Logout..." : "Logout"}
                 </button>
               </>
             )}
@@ -507,12 +564,16 @@ export function SiteHeader() {
                   fallback={
                     <MobileNavLinks
                       items={fallbackItems}
+                      showKeranjang={showKeranjang}
+                      onKeranjangClick={() => setOpen(false)}
                       onLinkClick={(e, item) => handleNavClick(e, item, true)}
                     />
                   }
                 >
                   <MobileNavWithParams
                     pathname={pathname}
+                    showKeranjang={showKeranjang}
+                    onKeranjangClick={() => setOpen(false)}
                     onLinkClick={(e, item) => handleNavClick(e, item, true)}
                   />
                 </Suspense>
@@ -524,17 +585,7 @@ export function SiteHeader() {
                     <p className="text-sm font-medium text-tinta">
                       {activeUser.name}
                     </p>
-                    <a
-                      href={roleAction.href}
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        buttonVariants({ variant: "default" }),
-                        "w-full"
-                      )}
-                    >
-                      {roleAction.label}
-                    </a>
-                    {isCustomer && (
+                    {isCustomer ? (
                       <a
                         href={laravelPath("/customer/pesanan-saya")}
                         onClick={() => setOpen(false)}
@@ -545,17 +596,29 @@ export function SiteHeader() {
                       >
                         Pesanan Saya
                       </a>
+                    ) : (
+                      <a
+                        href={roleAction.href}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          buttonVariants({ variant: "default" }),
+                          "w-full"
+                        )}
+                      >
+                        {roleAction.label}
+                      </a>
                     )}
                     <button
                       type="button"
                       disabled={loggingOut}
                       onClick={() => handleLogout(true)}
                       className={cn(
-                        buttonVariants({ variant: "ghost" }),
-                        "w-full"
+                        buttonVariants({ variant: "outline" }),
+                        "w-full",
+                        LOGOUT_BUTTON_CLASS
                       )}
                     >
-                      {loggingOut ? "Keluar..." : "Keluar"}
+                      {loggingOut ? "Logout..." : "Logout"}
                     </button>
                   </div>
                 ) : (

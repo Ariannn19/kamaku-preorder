@@ -21,9 +21,6 @@ const DESKRIPSI_BRAND =
 export function HeroBanner({ banner = null, products = [] }: HeroBannerProps) {
   const open = products.filter((p) => p.po_status === "open");
   const spotlight = open[0] ?? products[0] ?? null;
-  const jumlahEvent = new Set(
-    products.flatMap((p) => (p.event ? [p.event.id] : []))
-  ).size;
 
   const src = banner?.banner_url ?? spotlight?.foto_produk_url ?? null;
   const altFoto = banner
@@ -38,19 +35,13 @@ export function HeroBanner({ banner = null, products = [] }: HeroBannerProps) {
     ? formatRentangTanggal(banner.tanggal_mulai, banner.tanggal_berakhir)
     : null;
 
-  const stats = [
-    { nilai: open.length, label: "Produk PO Open" },
-    { nilai: jumlahEvent, label: "Edisi event" },
-    { nilai: products.length, label: "Produk pilihan" },
-  ];
-
   const harga = spotlight ? getHargaInfo(spotlight) : null;
   const jadwal = spotlight ? getJadwalText(spotlight) : null;
 
   return (
     <section aria-labelledby="hero-title" className="bg-white">
       <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
-        <div className="flex flex-col lg:col-span-7 lg:justify-between">
+        <div className="flex flex-col lg:col-span-7 lg:justify-center">
           <div>
             <h1
               id="hero-title"
@@ -99,19 +90,6 @@ export function HeroBanner({ banner = null, products = [] }: HeroBannerProps) {
               </Link>
             </div>
           </div>
-
-          {products.length > 0 && (
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-garis pt-6 lg:mt-16">
-              {stats.map((stat) => (
-                <div key={stat.label} className="flex flex-col-reverse">
-                  <dt className="mt-1 text-sm text-badan">{stat.label}</dt>
-                  <dd className="font-serif text-4xl font-medium tabular-nums text-tinta">
-                    {stat.nilai}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </div>
 
         <div className="relative lg:col-span-5">
