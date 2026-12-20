@@ -21,6 +21,7 @@
     @auth
         @php
             $navLinks[] = ['label' => 'Pesanan Saya', 'href' => route('customer.orders.index'), 'active' => request()->routeIs('customer.orders.*')];
+            $navLinks[] = ['label' => 'Keranjang', 'href' => route('customer.cart.index'), 'active' => request()->routeIs('customer.cart.*')];
         @endphp
     @endauth
 
@@ -28,10 +29,10 @@
 
     <header class="border-b border-garis bg-white">
         <div class="relative mx-auto flex h-16 w-full max-w-6xl items-stretch justify-between px-4 sm:px-6 lg:px-8">
-            <a href="{{ route('home') }}" class="flex items-center font-serif text-2xl font-semibold text-tinta">KamaKu</a>
+            <div class="flex items-stretch gap-8">
+                <a href="{{ route('home') }}" class="flex items-center font-serif text-2xl font-semibold text-tinta">KamaKu</a>
 
-            <div class="hidden items-stretch gap-6 md:flex">
-                <nav aria-label="Navigasi utama" class="flex items-stretch gap-1">
+                <nav aria-label="Navigasi utama" class="hidden items-stretch gap-1 md:flex">
                     @foreach ($navLinks as $link)
                         <a href="{{ $link['href'] }}"
                            @if ($link['active']) aria-current="page" @endif
@@ -40,26 +41,25 @@
                         </a>
                     @endforeach
                 </nav>
+            </div>
 
-                <div class="flex items-center gap-3">
-                    @auth
-                        <span class="max-w-40 truncate text-sm text-badan">{{ auth()->user()->name }}</span>
-                        <a href="{{ route('customer.cart.index') }}" class="flex min-h-11 items-center border border-shibori px-4 text-sm font-medium text-shibori hover:bg-shibori-muda">Keranjang</a>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="flex min-h-11 items-center gap-2 border border-red-700 bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 active:bg-red-900">
-                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 2H3v12h3M10 5l3 3-3 3M13 8H6"/></svg>
-                                <span>Keluar</span>
-                            </button>
-                        </form>
-                    @else
-                        <div class="flex items-center border border-shibori text-sm font-medium">
-                            <a href="{{ route('login') }}" class="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda">Login</a>
-                            <span aria-hidden="true" class="text-badan">/</span>
-                            <a href="{{ route('register') }}" class="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda">Register</a>
-                        </div>
-                    @endauth
-                </div>
+            <div class="hidden items-center gap-3 md:flex">
+                @auth
+                    <span class="max-w-40 truncate text-sm text-badan">{{ auth()->user()->name }}</span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="flex min-h-11 items-center gap-2 border border-red-300 bg-red-50 px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 active:bg-red-200">
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 2H3v12h3M10 5l3 3-3 3M13 8H6"/></svg>
+                            <span>Logout</span>
+                        </button>
+                    </form>
+                @else
+                    <div class="flex items-center border border-shibori text-sm font-medium">
+                        <a href="{{ route('login') }}" class="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda">Login</a>
+                        <span aria-hidden="true" class="text-badan">/</span>
+                        <a href="{{ route('register') }}" class="flex min-h-11 items-center px-4 text-shibori hover:bg-shibori-muda">Register</a>
+                    </div>
+                @endauth
             </div>
 
             <details data-menu class="flex items-center md:hidden">
@@ -77,12 +77,11 @@
                             </a>
                         @endforeach
                         @auth
-                            <a href="{{ route('customer.cart.index') }}" class="flex min-h-11 items-center border-b border-garis text-sm font-medium text-tinta">Keranjang</a>
                             <form method="POST" action="{{ route('logout') }}" class="py-3">
                                 @csrf
-                                <button type="submit" class="flex min-h-11 w-full items-center justify-center gap-2 border border-red-700 bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 active:bg-red-900">
+                                <button type="submit" class="flex min-h-11 w-full items-center justify-center gap-2 border border-red-300 bg-red-50 px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 active:bg-red-200">
                                     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 2H3v12h3M10 5l3 3-3 3M13 8H6"/></svg>
-                                    <span>Keluar ({{ auth()->user()->name }})</span>
+                                    <span>Logout ({{ auth()->user()->name }})</span>
                                 </button>
                             </form>
                         @else
