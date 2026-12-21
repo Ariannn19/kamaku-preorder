@@ -282,7 +282,6 @@
                 <div class="flex justify-between gap-3">
                     <dt class="text-badan">
                         Biaya Layanan Pembayaran
-                        <span class="block text-xs font-normal text-badan">Biaya admin Midtrans</span>
                     </dt>
                     <dd id="summary-admin-fee"
                         data-flat="{{ $adminFeeFlat }}"
@@ -305,7 +304,7 @@
                 Buat Pesanan &amp; Lanjut Bayar
             </button>
             <p id="summary-note" class="mt-3 text-xs leading-relaxed text-badan">
-                Batas waktu pembayaran adalah <strong>1 jam</strong> setelah pesanan dibuat melalui Midtrans Snap. Total bayar sudah termasuk biaya layanan pembayaran.
+                Batas waktu pembayaran adalah <strong>1 jam</strong> setelah pesanan dibuat. Total bayar sudah termasuk biaya layanan pembayaran.
             </p>
         </aside>
     </div>
