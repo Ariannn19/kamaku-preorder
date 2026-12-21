@@ -30,8 +30,7 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
     meta: "Kolaborasi Bandung • Sejak 2021",
     ctaLabel: "Lihat Profil & Pelatihan",
     ctaHref: "/tentang-kami#pelatihan-abk",
-    // Isi dengan path lokal setelah foto tersedia, mis. "/images/kampanye-abk.jpg"
-    imageUrl: null,
+    imageUrl: "/images/kampanye-abk.jpg",
     imageAlt: "Dokumentasi karya kolaborasi KamaKu",
   },
   {
@@ -43,8 +42,7 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
     meta: "Pre-Order Reguler",
     ctaLabel: "Lihat Koleksi",
     ctaHref: "/products?tipe=general",
-    // Isi dengan path lokal setelah foto tersedia, mis. "/images/shibori-collection.jpg"
-    imageUrl: null,
+    imageUrl: "/images/shibori-collection.jpg",
     imageAlt: "Koleksi shibori reguler KamaKu",
   },
   {
@@ -56,7 +54,7 @@ const DEFAULT_CAMPAIGN_SLIDES: CampaignSlide[] = [
     meta: "Ikuti Jadwal Event",
     ctaLabel: "Lihat Edisi Event",
     ctaHref: "/products?tipe=event",
-    imageUrl: null,
+    imageUrl: "/images/edisi-event.jpg",
     imageAlt: "Koleksi edisi event dan booth OTS KamaKu",
   },
 ];

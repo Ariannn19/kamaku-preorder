@@ -47,8 +47,7 @@ const BRAND_PILLARS: BrandPillar[] = [
 
 // Isi imageUrl dengan path lokal setelah foto profil disimpan di frontend/public/images/tentang-kami/
 const PROFIL_MEDIA = {
-  imageUrl: null as string | null,
-  // Contoh setelah tersedia: "/images/tentang-kami/profil-kamaku.jpg"
+  imageUrl: "/images/tentang-kami/profil-kamaku.jpg" as string | null,
   alt: "Perancang Kamaku bersama para model yang mengenakan koleksi busana batik shibori biru di atas panggung",
   placeholderLabel: "Foto profil Kamaku segera hadir",
 };
@@ -60,24 +59,21 @@ const PELATIHAN_PHOTOS: DocumentationPhoto[] = [
     id: "pelatihan-1",
     label: "Dokumentasi 01",
     caption: "Peserta berfoto bersama hasil kain shibori biru",
-    // Contoh: "/images/pelatihan/pelatihan-1.jpg"
-    imageUrl: null,
+    imageUrl: "/images/pelatihan/pelatihan-1.jpg",
     alt: "Peserta pelatihan Kamaku berfoto bersama sambil memegang kain shibori biru",
   },
   {
     id: "pelatihan-2",
     label: "Dokumentasi 02",
     caption: "Proses memperlihatkan rangkaian hasil celup shibori",
-    // Contoh: "/images/pelatihan/pelatihan-2.jpg"
-    imageUrl: null,
+    imageUrl: "/images/pelatihan/pelatihan-2.jpg",
     alt: "Anak-anak dan pendamping pelatihan membentangkan kain batik shibori hasil karya bersama",
   },
   {
     id: "pelatihan-3",
     label: "Dokumentasi 03",
     caption: "Kegiatan luar ruang bersama anak-anak dan pendamping",
-    // Contoh: "/images/pelatihan/pelatihan-3.jpg"
-    imageUrl: null,
+    imageUrl: "/images/pelatihan/pelatihan-3.jpg",
     alt: "Foto bersama peserta pelatihan inklusif Kamaku beserta hasil karya kain shibori",
   },
 ];
