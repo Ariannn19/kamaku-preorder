@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Event;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -70,6 +72,8 @@ class StoreProductRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            $this->validateEventScheduleBounds($validator);
+
             foreach ($this->input('variants', []) as $vIndex => $variant) {
                 $seenSpecs = [];
 
@@ -107,6 +111,38 @@ class StoreProductRequest extends FormRequest
             $validator->errors()->add(
                 "{$prefix}.sisa_quantity",
                 'Isi jumlah sisa stok (minimal 0) atau centang Tanpa Batas.'
+            );
+        }
+    }
+
+    private function validateEventScheduleBounds(Validator $validator): void
+    {
+        $eventId = $this->input('event_id');
+        if (empty($eventId) || $this->boolean('ikuti_jadwal_event')) {
+            return;
+        }
+
+        $tutupPoRaw = $this->input('tanggal_tutup_po');
+        if ($tutupPoRaw === null || $tutupPoRaw === '') {
+            return;
+        }
+
+        $event = Event::find((int) $eventId);
+        if (! $event || ! $event->tanggal_berakhir) {
+            return;
+        }
+
+        try {
+            $tutupPo = Carbon::parse($tutupPoRaw);
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($tutupPo->greaterThan($event->tanggal_berakhir)) {
+            $batasLabel = $event->tanggal_berakhir->format('d M Y H:i');
+            $validator->errors()->add(
+                'tanggal_tutup_po',
+                "Tanggal tutup PO tidak boleh melewati waktu berakhir event ({$batasLabel} WIB)."
             );
         }
     }
