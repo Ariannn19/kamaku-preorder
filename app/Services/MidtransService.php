@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderStatusLog;
 use App\Models\ProductVariantDetail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Midtrans\Config;
 use Midtrans\Snap;
 use Midtrans\Transaction;
@@ -22,24 +23,151 @@ class MidtransService
     }
 
     /**
-     * Hitung biaya admin pembayaran (adding charge) dari subtotal + ongkos kirim.
+     * Ambil daftar metode pembayaran dari config/midtrans.php.
+     *
+     * @return array<string, array<string, mixed>>
      */
-    public static function calculateAdminFee(int $baseAmount): int
+    public static function getPaymentMethods(bool $activeOnly = true): array
     {
-        if ($baseAmount <= 0) {
+        $methods = config('midtrans.payment_methods', []);
+        if (! is_array($methods)) {
+            return [];
+        }
+
+        if (! $activeOnly) {
+            return $methods;
+        }
+
+        return array_filter(
+            $methods,
+            fn ($cfg): bool => is_array($cfg) && ($cfg['active'] ?? false) === true
+        );
+    }
+
+    /**
+     * Cari konfigurasi metode pembayaran aktif berdasarkan kunci tipe:kanal.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function resolvePaymentMethod(?string $paymentMethod): ?array
+    {
+        if ($paymentMethod === null) {
+            return null;
+        }
+
+        $key = strtolower(trim($paymentMethod));
+        if ($key === '') {
+            return null;
+        }
+
+        $config = self::getPaymentMethods(true)[$key] ?? null;
+        if (! is_array($config)) {
+            return null;
+        }
+
+        return [
+            'key' => $key,
+            ...$config,
+        ];
+    }
+
+    /**
+     * Hitung biaya admin pembayaran (adding charge) dari subtotal + ongkos kirim sesuai metode terpilih.
+     */
+    public static function calculateAdminFee(int $baseAmount, ?string $paymentMethod = null): int
+    {
+        if ($baseAmount <= 0 || $paymentMethod === null || trim($paymentMethod) === '') {
             return 0;
         }
 
-        $flat = max(0, (int) config('midtrans.admin_fee_flat', 0));
-        $percent = max(0.0, (float) config('midtrans.admin_fee_percent', 0));
-        $percentFee = $percent > 0 ? (int) ceil($baseAmount * ($percent / 100)) : 0;
+        $methodConfig = self::resolvePaymentMethod($paymentMethod);
+        if ($methodConfig === null) {
+            throw new RuntimeException("Metode pembayaran '{$paymentMethod}' tidak valid atau tidak aktif.");
+        }
+
+        $flat = max(0, (int) ($methodConfig['fee_flat'] ?? 0));
+        $percent = max(0.0, (float) ($methodConfig['fee_percent'] ?? 0));
+        $percentFee = $percent > 0 ? (int) ceil(round($baseAmount * ($percent / 100), 8)) : 0;
 
         return $flat + $percentFee;
     }
 
-    public function createSnapToken(Order $order): string
+    /**
+     * Bentuk kode metode pembayaran format Opsi 3A (tipe:kanal) dari payload webhook/Status API Midtrans.
+     */
+    public static function extractPaymentMethodFromPayload(array|object $payload): ?string
+    {
+        $paymentType = data_get($payload, 'payment_type');
+        if (! is_string($paymentType)) {
+            return null;
+        }
+
+        $type = preg_replace('/\s+/', '', strtolower(trim($paymentType)));
+        if ($type === '' || $type === null) {
+            return null;
+        }
+
+        if (str_contains($type, ':')) {
+            return mb_substr($type, 0, 50);
+        }
+
+        $subChannel = null;
+
+        if ($type === 'bank_transfer') {
+            $vaBank = data_get($payload, 'va_numbers.0.bank');
+            if (is_string($vaBank) && trim($vaBank) !== '') {
+                $subChannel = $vaBank;
+            } else {
+                $permataVa = data_get($payload, 'permata_va_number');
+                if ((is_string($permataVa) && trim($permataVa) !== '') || is_numeric($permataVa)) {
+                    $subChannel = 'permata';
+                }
+            }
+        } elseif ($type === 'cstore') {
+            $store = data_get($payload, 'store');
+            if (is_string($store) && trim($store) !== '') {
+                $subChannel = $store;
+            }
+        }
+
+        if ($subChannel !== null) {
+            $normalizedChannel = preg_replace('/\s+/', '', strtolower(trim($subChannel)));
+            if ($normalizedChannel !== '' && $normalizedChannel !== null) {
+                return mb_substr("{$type}:{$normalizedChannel}", 0, 50);
+            }
+        }
+
+        return mb_substr($type, 0, 50);
+    }
+
+    public function createSnapToken(Order $order, ?string $paymentMethod = null): string
     {
         $order->loadMissing(['user', 'items']);
+
+        $existingMethod = $order->metode_pembayaran !== null && trim($order->metode_pembayaran) !== ''
+            ? strtolower(trim($order->metode_pembayaran))
+            : null;
+        $requestedMethod = $paymentMethod !== null && trim($paymentMethod) !== ''
+            ? strtolower(trim($paymentMethod))
+            : null;
+
+        if ($requestedMethod !== null && $existingMethod !== null && $requestedMethod !== $existingMethod) {
+            throw new RuntimeException('Metode pembayaran tidak sesuai dengan biaya layanan pada pesanan.');
+        }
+
+        $selectedMethod = $requestedMethod ?? $existingMethod;
+        $resolvedMethodKey = null;
+        $enabledPayments = null;
+
+        if ($selectedMethod !== null) {
+            $methodConfig = self::resolvePaymentMethod($selectedMethod);
+            if ($methodConfig === null) {
+                throw new RuntimeException("Metode pembayaran '{$selectedMethod}' tidak valid atau tidak aktif.");
+            }
+
+            $resolvedMethodKey = $methodConfig['key'];
+            $enabledPayments = $methodConfig['enabled_payments'] ?? null;
+        }
 
         $itemDetails = [];
 
@@ -121,12 +249,22 @@ class MidtransService
             ],
         ];
 
+        if (is_array($enabledPayments) && ! empty($enabledPayments)) {
+            $params['enabled_payments'] = array_values($enabledPayments);
+        }
+
         $snapToken = Snap::getSnapToken($params);
 
-        $order->update([
+        $orderUpdates = [
             'snap_token' => $snapToken,
             'payment_expired_at' => $expiredAt,
-        ]);
+        ];
+
+        if ($resolvedMethodKey !== null && $existingMethod === null) {
+            $orderUpdates['metode_pembayaran'] = $resolvedMethodKey;
+        }
+
+        $order->update($orderUpdates);
 
         return $snapToken;
     }
@@ -142,12 +280,29 @@ class MidtransService
 
         $statusResponse = (object) Transaction::status($order->kode_pesanan);
 
+        $grossAmount = $statusResponse->gross_amount ?? null;
+        if (
+            $grossAmount === null
+            || ! is_numeric((string) $grossAmount)
+            || (int) round((float) $grossAmount) !== (int) $order->total_bayar
+        ) {
+            Log::warning('Midtrans status sync gross_amount mismatch', [
+                'order_id' => $order->kode_pesanan,
+                'expected' => (int) $order->total_bayar,
+                'received' => $grossAmount,
+            ]);
+
+            throw new RuntimeException('Nominal pembayaran Midtrans tidak sesuai dengan total bayar pesanan.');
+        }
+
+        $paymentMethod = self::extractPaymentMethodFromPayload($statusResponse);
+
         return $this->applyTransactionUpdate(
             $order,
             (string) ($statusResponse->transaction_status ?? ''),
             isset($statusResponse->fraud_status) ? (string) $statusResponse->fraud_status : null,
             isset($statusResponse->transaction_id) ? (string) $statusResponse->transaction_id : null,
-            isset($statusResponse->payment_type) ? (string) $statusResponse->payment_type : null,
+            $paymentMethod,
         );
     }
 
@@ -169,21 +324,36 @@ class MidtransService
             $metadata['midtrans_transaction_id'] = mb_substr(trim($transactionId), 0, 100);
         }
         if ($paymentType !== null && trim($paymentType) !== '') {
-            $metadata['metode_pembayaran'] = mb_substr(trim($paymentType), 0, 50);
+            $normalizedPayment = preg_replace('/\s+/', '', strtolower(trim($paymentType)));
+            if ($normalizedPayment !== '' && $normalizedPayment !== null) {
+                $metadata['metode_pembayaran'] = mb_substr($normalizedPayment, 0, 50);
+            }
         }
 
         $isPaid = $transactionStatus === 'settlement'
             || ($transactionStatus === 'capture' && $fraudStatus === 'accept');
         $isExpired = $transactionStatus === 'expire';
-        $isCancelled = in_array($transactionStatus, ['cancel', 'deny'], true)
+        $isDenied = $transactionStatus === 'deny'
             || ($transactionStatus === 'capture' && $fraudStatus === 'deny');
+        $isCancelled = $transactionStatus === 'cancel';
         $isPending = $transactionStatus === 'pending'
             || ($transactionStatus === 'capture' && $fraudStatus === 'challenge');
 
-        DB::transaction(function () use ($order, $metadata, $isPaid, $isExpired, $isCancelled, $isPending): void {
+        DB::transaction(function () use ($order, $metadata, $isPaid, $isExpired, $isDenied, $isCancelled, $isPending): void {
             $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
             if (! $lockedOrder) {
                 return;
+            }
+
+            // Cegah payload generik (mis. 'bank_transfer' / 'cstore') menimpa metode spesifik ('bank_transfer:bca')
+            $incomingMethod = $metadata['metode_pembayaran'] ?? null;
+            $existingMethod = $lockedOrder->metode_pembayaran;
+            if ($incomingMethod !== null && $existingMethod !== null) {
+                $isIncomingGeneric = ! str_contains($incomingMethod, ':');
+                $isExistingSpecificForSameType = str_starts_with($existingMethod, $incomingMethod.':');
+                if ($isIncomingGeneric && $isExistingSpecificForSameType) {
+                    unset($metadata['metode_pembayaran']);
+                }
             }
 
             // Sudah lunas: jangan pernah downgrade status, hanya lengkapi metadata bila masih kosong
@@ -201,7 +371,7 @@ class MidtransService
             }
 
             $statusLama = $lockedOrder->order_status;
-            $metodeLabel = $metadata['metode_pembayaran'] ?? null;
+            $metodeLabel = $metadata['metode_pembayaran'] ?? $lockedOrder->metode_pembayaran;
 
             if ($isPaid) {
                 if ($statusLama === 'menunggu_pembayaran') {
@@ -239,8 +409,12 @@ class MidtransService
                 return;
             }
 
-            if ($isExpired || $isCancelled) {
-                $paymentStatus = $isExpired ? 'expire' : 'cancel';
+            if ($isExpired || $isDenied || $isCancelled) {
+                $paymentStatus = match (true) {
+                    $isExpired => 'expire',
+                    $isDenied => 'deny',
+                    default => 'cancel',
+                };
 
                 if ($statusLama === 'dibatalkan') {
                     // Sudah dibatalkan sebelumnya: jangan lepas stok dua kali
@@ -258,9 +432,11 @@ class MidtransService
                 if ($statusLama === 'menunggu_pembayaran') {
                     $this->releaseOrderStock($lockedOrder);
 
-                    $alasan = $isExpired
-                        ? 'kedaluwarsa (expire)'
-                        : 'dibatalkan/ditolak (cancel/deny)';
+                    $alasan = match (true) {
+                        $isExpired => 'kedaluwarsa (expire)',
+                        $isDenied => 'ditolak (deny)',
+                        default => 'dibatalkan (cancel)',
+                    };
 
                     // Catat log sebelum update() agar OrderObserver tidak melepas stok dua kali
                     OrderStatusLog::create([
