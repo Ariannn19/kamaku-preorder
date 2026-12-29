@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    $items = collect($cartItems ?? session('cart', []));
+    $items = collect($cartItems ?? []);
     $addresses = collect($userAddresses ?? auth()->user()?->addresses ?? []);
     $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
     $subtotal = (int) ($subtotal ?? $items->sum(fn ($item) => ((int) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1))));

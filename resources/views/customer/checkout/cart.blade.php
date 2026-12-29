@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    $items = collect($cartItems ?? session('cart', []));
+    $items = collect($cartItems ?? []);
     $uniqueEvents = $items->pluck('event_nama')->filter()->unique()->values();
     $hasGeneral = $items->contains(fn ($item) => empty($item['event_nama']));
     $isMixedEvents = $uniqueEvents->count() > 1;
