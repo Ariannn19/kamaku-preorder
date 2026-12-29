@@ -277,15 +277,6 @@ class CartController extends Controller
             ? max(0, (int) $detail->quantity - (int) $detail->quantity_terpakai)
             : null;
 
-        $batasOrder = ($product->maks_qty_per_order !== null && $product->maks_qty_per_order > 0)
-            ? (int) $product->maks_qty_per_order
-            : null;
-
-        return match (true) {
-            $batasOrder !== null && $sisaStok !== null => min($batasOrder, $sisaStok),
-            $batasOrder !== null => $batasOrder,
-            $sisaStok !== null => $sisaStok,
-            default => 99,
-        };
+        return $sisaStok ?? 99;
     }
 }

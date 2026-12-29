@@ -122,32 +122,10 @@ class ShippingApiController extends Controller
             return 0;
         }
 
-        $dbWeight = (int) DB::table('cart_items')
+        return (int) DB::table('cart_items')
             ->join('product_variant_details', 'product_variant_details.id', '=', 'cart_items.product_variant_detail_id')
             ->where('cart_items.user_id', $user->id)
             ->selectRaw('COALESCE(SUM(cart_items.qty * product_variant_details.berat_gram), 0) as total_weight')
             ->value('total_weight');
-
-        if ($dbWeight > 0) {
-            return $dbWeight;
-        }
-
-        // Fallback sementara selama CartController/CheckoutController masih memakai session('cart')
-        $sessionCart = session('cart', []);
-        if (empty($sessionCart)) {
-            return 0;
-        }
-
-        $weights = DB::table('product_variant_details')
-            ->whereIn('id', array_map('intval', array_keys($sessionCart)))
-            ->pluck('berat_gram', 'id');
-
-        $total = 0;
-        foreach ($sessionCart as $detailId => $item) {
-            $qty = max(1, (int) ($item['qty'] ?? 1));
-            $total += (int) ($weights[(int) $detailId] ?? 0) * $qty;
-        }
-
-        return $total;
     }
 }
