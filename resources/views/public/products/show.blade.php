@@ -9,9 +9,6 @@
         : '';
 
     $isPoOpen = $product->po_status === 'open';
-    $maksPerOrder = ((int) ($product->maks_qty_per_order ?? 0)) > 0
-        ? (int) $product->maks_qty_per_order
-        : null;
 
     $isDetailAvailable = fn ($detail): bool => (bool) $detail->is_active
         && ($detail->quantity === null || ((int) $detail->quantity - (int) $detail->quantity_terpakai) > 0);
@@ -43,8 +40,6 @@
 
     $firstMaxQty = match (true) {
         ! $firstAvailable => 0,
-        $maksPerOrder !== null && $firstSisaQty !== null => max(1, min($maksPerOrder, $firstSisaQty)),
-        $maksPerOrder !== null => $maksPerOrder,
         $firstSisaQty !== null => max(1, $firstSisaQty),
         default => 99,
     };
@@ -233,7 +228,7 @@
                             <p id="detail-label" class="text-sm font-semibold text-tinta">2. Pilih Ukuran / Spesifikasi</p>
                             <span id="variant-stock-badge"
                                   class="text-xs font-semibold {{ $firstAvailable ? 'text-emerald-700' : 'text-red-600' }}">
-                                {{ $firstDetail ? ($firstAvailable ? 'Tersedia' : 'Stok Habis') : 'Tidak Tersedia' }}
+                                {{ $firstDetail ? ($firstAvailable ? 'PO Dibuka' : 'Stok Habis') : 'Tidak Tersedia' }}
                             </span>
                         </div>
 
