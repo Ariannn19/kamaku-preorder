@@ -17,14 +17,11 @@ class VariantApiController extends Controller
         }
 
         $isPoOpen = $product->po_status === 'open';
-        $maksPerOrder = ((int) ($product->maks_qty_per_order ?? 0)) > 0
-            ? (int) $product->maks_qty_per_order
-            : null;
 
         $details = $variant->activeDetails()
             ->orderBy('id')
             ->get()
-            ->map(function (ProductVariantDetail $detail) use ($isPoOpen, $maksPerOrder): array {
+            ->map(function (ProductVariantDetail $detail) use ($isPoOpen): array {
                 $hargaAsli = (int) $detail->harga_asli;
                 $hargaPromo = $detail->harga_promo !== null ? (int) $detail->harga_promo : null;
                 $hasDiscount = $hargaPromo !== null && $hargaPromo < $hargaAsli;
@@ -37,8 +34,6 @@ class VariantApiController extends Controller
 
                 $maxQty = match (true) {
                     ! $isAvailable => 0,
-                    $maksPerOrder !== null && $sisaQty !== null => max(1, min($maksPerOrder, $sisaQty)),
-                    $maksPerOrder !== null => $maksPerOrder,
                     $sisaQty !== null => max(1, $sisaQty),
                     default => 99,
                 };
@@ -56,7 +51,7 @@ class VariantApiController extends Controller
                     'berat_gram' => (int) $detail->berat_gram,
                     'is_unlimited' => $detail->quantity === null,
                     'is_available' => $isAvailable,
-                    'status_label' => $isAvailable ? 'Tersedia' : 'Stok Habis',
+                    'status_label' => $isAvailable ? 'PO Dibuka' : 'Stok Habis',
                     'can_order' => $isPoOpen && $isAvailable,
                     'max_qty' => $maxQty,
                 ];

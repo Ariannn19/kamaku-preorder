@@ -45,15 +45,12 @@ const BRAND_PILLARS: BrandPillar[] = [
   },
 ];
 
-// Isi imageUrl dengan path lokal setelah foto profil disimpan di frontend/public/images/tentang-kami/
 const PROFIL_MEDIA = {
   imageUrl: "/images/tentang-kami/profil-kamaku.jpg" as string | null,
   alt: "Perancang Kamaku bersama para model yang mengenakan koleksi busana batik shibori biru di atas panggung",
   placeholderLabel: "Foto profil Kamaku segera hadir",
 };
 
-// Setelah 3 foto dari kamaku.id/pelatihan/ diunduh ke frontend/public/images/pelatihan/,
-// isi imageUrl masing-masing item dengan path lokalnya.
 const PELATIHAN_PHOTOS: DocumentationPhoto[] = [
   {
     id: "pelatihan-1",
