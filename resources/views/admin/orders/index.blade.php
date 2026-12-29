@@ -16,10 +16,10 @@
     $paymentMeta = [
         'pending' => ['label' => 'Menunggu', 'class' => 'text-amber-800'],
         'settlement' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
-        'paid' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
         'expire' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
         'expired' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
         'cancel' => ['label' => 'Dibatalkan', 'class' => 'text-red-700'],
+        'deny' => ['label' => 'Ditolak', 'class' => 'text-red-700'],
     ];
 
     $totalSemua = $statusCounts->sum();
