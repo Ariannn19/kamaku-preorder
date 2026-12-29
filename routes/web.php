@@ -40,7 +40,8 @@ Route::get('/products', function (Request $request) {
 
     if ($frontendUrl !== '') {
         $query = $request->getQueryString();
-        return redirect()->away($frontendUrl . '/products' . ($query ? '?' . $query : ''));
+
+        return redirect()->away($frontendUrl.'/products'.($query ? '?'.$query : ''));
     }
 
     return app()->call([app(PublicController::class), 'index']);
@@ -69,7 +70,7 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
 
         if ($user) {
             $rawRole = $user->role ?? 'customer';
-            $role = $rawRole instanceof \BackedEnum ? $rawRole->value : (string) $rawRole;
+            $role = $rawRole instanceof BackedEnum ? $rawRole->value : (string) $rawRole;
         }
 
         return response()->json([
@@ -126,8 +127,8 @@ Route::middleware(['auth', 'role:customer'])
         Route::patch('/pesanan-saya/{order}/batal', [OrderController::class, 'cancel'])->name('orders.cancel');
     });
 
-// Area Admin & Owner (kelola produk, event, verifikasi pesanan)
-Route::middleware(['auth', 'role:admin,owner'])
+// Area Admin (kelola produk, event, verifikasi pesanan)
+Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {

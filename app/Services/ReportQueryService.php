@@ -32,6 +32,24 @@ class ReportQueryService
 
     public const VALID_DATE_BY = ['created_at', 'paid_at'];
 
+    private const FALLBACK_PAYMENT_METHOD_LABELS = [
+        'qris' => 'QRIS',
+        'bank_transfer' => 'Transfer VA',
+        'bank_transfer:bca' => 'BCA Virtual Account',
+        'bank_transfer:bni' => 'BNI Virtual Account',
+        'bank_transfer:bri' => 'BRI Virtual Account',
+        'bank_transfer:permata' => 'Permata Virtual Account',
+        'bank_transfer:cimb' => 'CIMB Niaga Virtual Account',
+        'bank_transfer:mandiri' => 'Mandiri Virtual Account',
+        'echannel' => 'Mandiri Bill Payment',
+        'gopay' => 'GoPay',
+        'shopeepay' => 'ShopeePay',
+        'cstore' => 'Gerai Retail',
+        'cstore:alfamart' => 'Alfamart',
+        'cstore:indomaret' => 'Indomaret',
+        'credit_card' => 'Kartu Kredit',
+    ];
+
     public static function paymentStatusLabels(): array
     {
         return [
@@ -65,20 +83,64 @@ class ReportQueryService
 
     public static function formatPaymentMethod(?string $method): string
     {
-        if (! $method) {
+        $normalized = strtolower(trim((string) $method));
+        if ($normalized === '') {
             return '-';
         }
 
-        return match (strtolower($method)) {
-            'qris' => 'QRIS',
-            'bank_transfer' => 'Transfer VA',
-            'echannel' => 'Mandiri Bill',
-            'gopay' => 'GoPay',
-            'shopeepay' => 'ShopeePay',
-            'cstore' => 'Gerai Retail',
-            'credit_card' => 'Kartu Kredit',
-            default => ucwords(str_replace('_', ' ', $method)),
-        };
+        // Prioritaskan label dari config/midtrans.php sebagai satu sumber kebenaran
+        $configuredMethods = config('midtrans.payment_methods', []);
+        $configuredLabel = is_array($configuredMethods)
+            ? ($configuredMethods[$normalized]['label'] ?? null)
+            : null;
+
+        if (is_string($configuredLabel) && trim($configuredLabel) !== '') {
+            return trim($configuredLabel);
+        }
+
+        if (isset(self::FALLBACK_PAYMENT_METHOD_LABELS[$normalized])) {
+            return self::FALLBACK_PAYMENT_METHOD_LABELS[$normalized];
+        }
+
+        if (! str_contains($normalized, ':')) {
+            return ucwords(str_replace('_', ' ', $normalized));
+        }
+
+        [$type, $channel] = array_map('trim', explode(':', $normalized, 2));
+
+        return self::formatCompoundPaymentMethod($type, $channel);
+    }
+
+    private static function formatCompoundPaymentMethod(string $type, string $channel): string
+    {
+        if ($type === '' && $channel === '') {
+            return '-';
+        }
+
+        if ($channel === '') {
+            return self::FALLBACK_PAYMENT_METHOD_LABELS[$type] ?? ucwords(str_replace('_', ' ', $type));
+        }
+
+        if ($type === '') {
+            return self::FALLBACK_PAYMENT_METHOD_LABELS[$channel] ?? ucwords(str_replace('_', ' ', $channel));
+        }
+
+        if ($type === 'bank_transfer') {
+            $bankName = strlen($channel) <= 4
+                ? strtoupper($channel)
+                : ucwords(str_replace('_', ' ', $channel));
+
+            return "{$bankName} Virtual Account";
+        }
+
+        if ($type === 'cstore') {
+            return ucwords(str_replace('_', ' ', $channel));
+        }
+
+        $typeLabel = self::FALLBACK_PAYMENT_METHOD_LABELS[$type] ?? ucwords(str_replace('_', ' ', $type));
+        $channelLabel = self::FALLBACK_PAYMENT_METHOD_LABELS[$channel] ?? ucwords(str_replace('_', ' ', $channel));
+
+        return "{$typeLabel} ({$channelLabel})";
     }
 
     public static function formatEventLabel(?Event $event, bool $includeBooth = false): string
