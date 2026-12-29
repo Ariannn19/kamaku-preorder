@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusLog;
-use App\Models\ProductVariant;
+use App\Models\ProductVariantDetail;
 use App\Services\MidtransService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,23 +56,23 @@ class OrderController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (
+           if (
                 $lockedOrder->order_status !== 'menunggu_pembayaran'
-                || in_array($lockedOrder->payment_status, ['paid', 'settlement'], true)
+                || $lockedOrder->payment_status === 'settlement'
             ) {
                 return false;
             }
 
-            $variantIds = $lockedOrder->items
-                ->pluck('product_variant_id')
+            $detailIds = $lockedOrder->items
+                ->pluck('product_variant_detail_id')
                 ->filter()
                 ->unique()
                 ->sort()
                 ->values()
                 ->all();
 
-            $lockedVariants = ! empty($variantIds)
-                ? ProductVariant::whereIn('id', $variantIds)
+            $lockedDetails = ! empty($detailIds)
+                ? ProductVariantDetail::whereIn('id', $detailIds)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
@@ -80,25 +80,27 @@ class OrderController extends Controller
                 : collect();
 
             foreach ($lockedOrder->items as $item) {
-                $variant = $lockedVariants->get($item->product_variant_id);
-                if ($variant) {
-                    $variant->update([
-                        'kuota_terpakai' => max(0, $variant->kuota_terpakai - (int) $item->qty),
+                $detail = $lockedDetails->get($item->product_variant_detail_id);
+                if ($detail) {
+                    $detail->update([
+                        'quantity_terpakai' => max(0, (int) $detail->quantity_terpakai - (int) $item->qty),
                     ]);
                 }
             }
 
             $statusLama = $lockedOrder->order_status;
-            $lockedOrder->update([
-                'order_status' => 'dibatalkan',
-            ]);
 
+            // Catat log sebelum update() agar OrderObserver tidak melepas stok dan membuat log dua kali
             OrderStatusLog::create([
                 'order_id' => $lockedOrder->id,
                 'changed_by' => $userId,
                 'status_lama' => $statusLama,
                 'status_baru' => 'dibatalkan',
-                'keterangan' => 'Pesanan dibatalkan oleh pelanggan sebelum pembayaran. Kuota varian dikembalikan.',
+                'keterangan' => 'Pesanan dibatalkan oleh pelanggan sebelum pembayaran. Quantity produk dikembalikan.',
+            ]);
+
+            $lockedOrder->update([
+                'order_status' => 'dibatalkan',
             ]);
 
             return true;
@@ -110,6 +112,6 @@ class OrderController extends Controller
         }
 
         return redirect()->route('customer.orders.index')
-            ->with('success', "Pesanan {$order->kode_pesanan} berhasil dibatalkan dan kuota varian telah dikembalikan.");
+            ->with('success', "Pesanan {$order->kode_pesanan} berhasil dibatalkan dan quantity produk telah dikembalikan.");
     }
 }
