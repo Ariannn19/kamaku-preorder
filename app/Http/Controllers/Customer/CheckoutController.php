@@ -140,19 +140,19 @@ class CheckoutController extends Controller
                 ->with('error', 'Checkout hanya bisa untuk produk dari event yang sama atau sesama produk General. Centang salah satu grup terlebih dahulu.');
         }
 
-        $canUseOts = ! $hasMixedCart;
-
         $eventNames = $eventIds->isNotEmpty()
             ? Event::whereIn('id', $eventIds)->pluck('nama_event')->values()
             : collect();
 
+        $isGeneralOnly = $hasGeneral && $eventIds->isEmpty();
+
         $event = ($eventIds->count() === 1 && ! $hasGeneral)
             ? Event::find($eventIds->first())
-            : ($eventIds->isEmpty()
-                ? Event::whereDate('tanggal_mulai', '<=', now())
-                    ->whereDate('tanggal_berakhir', '>=', now())
-                    ->first()
-                : null);
+            : null;
+
+        $canUseOts = ! $hasMixedCart
+            && $event !== null
+            && (bool) $event->is_ots_available;
 
         $subtotal = (int) $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
             $qty = max(1, (int) ($cartItems[$detail->id]['qty'] ?? 1));
@@ -179,6 +179,7 @@ class CheckoutController extends Controller
             'event',
             'eventNames',
             'hasGeneral',
+            'isGeneralOnly',
             'hasMultipleEvents',
             'hasMixedEventAndGeneral',
             'hasMixedCart',
@@ -400,6 +401,22 @@ class CheckoutController extends Controller
                 }
 
                 $eventId = ($uniqueEventIds->count() === 1 && ! $hasGeneral) ? $uniqueEventIds->first() : null;
+
+                if ($metode === 'ots_event') {
+                    if ($eventId === null) {
+                        throw ValidationException::withMessages([
+                            'metode_pemenuhan' => 'Pengambilan di Booth OTS hanya tersedia untuk produk Event.',
+                        ]);
+                    }
+
+                    $otsEvent = Event::find($eventId);
+                    if (! $otsEvent || ! $otsEvent->is_ots_available) {
+                        throw ValidationException::withMessages([
+                            'metode_pemenuhan' => 'Pengambilan di Booth OTS untuk event ini sudah tidak tersedia.',
+                        ]);
+                    }
+                }
+
                 $biayaAdmin = MidtransService::calculateAdminFee($subtotal + $ongkir);
                 $totalBayar = $subtotal + $ongkir + $biayaAdmin;
 
