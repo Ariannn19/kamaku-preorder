@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Checkout Pre-Order | KamaKu')
-@section('description', 'Pilih metode pemenuhan pesanan, alamat pengiriman, dan selesaikan pembayaran pre-order KamaKu.')
+@section('description', 'Pilih metode pemenuhan pesanan, alamat pengiriman, metode pembayaran, dan selesaikan pre-order KamaKu.')
 
 @section('content')
 @php
@@ -11,15 +11,41 @@
     $subtotal = (int) ($subtotal ?? $items->sum(fn ($item) => ((int) ($item['harga_satuan'] ?? $item['price'] ?? 0)) * ((int) ($item['qty'] ?? 1))));
     $beratTotal = (int) ($totalBeratGram ?? $items->sum(fn ($item) => ((int) ($item['berat_gram'] ?? 0)) * ((int) ($item['qty'] ?? 1))));
     $activeEvent = $event ?? null;
-    $adminFeeFlat = max(0, (int) ($adminFeeFlat ?? config('midtrans.admin_fee_flat', 0)));
-    $adminFeePercent = max(0.0, (float) ($adminFeePercent ?? config('midtrans.admin_fee_percent', 0)));
     $hasMultipleEvents = (bool) ($hasMultipleEvents ?? false);
     $hasMixedEventAndGeneral = (bool) ($hasMixedEventAndGeneral ?? false);
     $hasMixedCart = (bool) ($hasMixedCart ?? ($hasMultipleEvents || $hasMixedEventAndGeneral));
     $canUseOts = (bool) ($canUseOts ?? ! $hasMixedCart);
+    $isGeneralOnly = (bool) ($isGeneralOnly ?? (! $canUseOts && ! $hasMixedCart));
     $eventNames = collect($eventNames ?? []);
     $initialMetode = $canUseOts ? old('metode_pemenuhan', 'ekspedisi') : 'ekspedisi';
     $selectedAddressId = (string) old('user_address_id', $defaultAddress?->id);
+
+    $rawPaymentMethods = $paymentMethods ?? \App\Services\MidtransService::getPaymentMethods(true);
+    $paymentMethodsList = collect($rawPaymentMethods)
+        ->filter(fn ($cfg) => is_array($cfg) && ($cfg['active'] ?? true) === true)
+        ->map(fn ($cfg, $key) => [
+            'key' => (string) $key,
+            'label' => (string) ($cfg['label'] ?? $key),
+            'group' => (string) ($cfg['group'] ?? 'Lainnya'),
+            'fee_flat' => max(0, (int) ($cfg['fee_flat'] ?? 0)),
+            'fee_percent' => max(0.0, (float) ($cfg['fee_percent'] ?? 0)),
+        ]);
+    $groupedPaymentMethods = $paymentMethodsList->groupBy('group');
+    $oldPaymentMethod = (string) old('metode_pembayaran', '');
+    $selectedPaymentMethod = $paymentMethodsList->has($oldPaymentMethod) ? $oldPaymentMethod : '';
+
+    $formatFeeBadge = static function (int $flat, float $percent): string {
+        $parts = [];
+        if ($flat > 0) {
+            $parts[] = 'Rp '.number_format($flat, 0, ',', '.');
+        }
+        if ($percent > 0) {
+            $formattedPct = rtrim(rtrim(number_format($percent, 2, ',', ''), '0'), ',');
+            $parts[] = $formattedPct.'%';
+        }
+
+        return empty($parts) ? 'Gratis' : implode(' + ', $parts);
+    };
 @endphp
 
 <div class="space-y-8">
@@ -34,7 +60,7 @@
             </ol>
         </nav>
         <h1 class="mt-2 font-serif text-3xl font-semibold text-tinta">Checkout Pre-Order</h1>
-        <p class="mt-1 text-sm text-badan">Pilih metode pengambilan barang, tentukan layanan kurir, lalu tinjau biaya layanan sebelum pembayaran.</p>
+        <p class="mt-1 text-sm text-badan">Pilih metode pengambilan barang, tentukan layanan kurir, lalu pilih metode pembayaran untuk meninjau biaya layanan.</p>
     </div>
 
     @if ($errors->any())
@@ -66,6 +92,13 @@
                     Keranjang kamu mencampur produk PO Event ({{ $eventNames->first() }}) dan produk Katalog General.
                 @endif
                 Metode <strong>Ambil di Booth OTS Event</strong> dinonaktifkan sementara — silakan lanjutkan via pengiriman Ekspedisi, atau kembali ke keranjang untuk memisahkan pesanan.
+            </p>
+        </div>
+    @elseif ($isGeneralOnly)
+        <div role="alert" class="border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <p class="font-semibold">Perhatian: Ambil di Booth OTS tidak tersedia untuk Katalog General</p>
+            <p class="mt-1 text-xs leading-relaxed">
+                Keranjang kamu berisi produk Katalog General (non-event), sehingga metode <strong>Ambil di Booth OTS Event</strong> dinonaktifkan. Silakan lanjutkan pesanan melalui pengiriman Ekspedisi.
             </p>
         </div>
     @endif
@@ -101,7 +134,13 @@
                             <span class="text-sm">
                                 <strong class="block font-medium text-tinta">Ambil di Booth OTS Event</strong>
                                 <span class="mt-0.5 block text-xs text-badan">
-                                    {{ $canUseOts ? 'Bebas ongkos kirim. Ambil langsung di booth KamaKu saat event berlangsung.' : 'Tidak tersedia karena isi keranjang mencampur beda event / Event + General.' }}
+                                    @if ($canUseOts)
+                                        Bebas ongkos kirim. Ambil langsung di booth KamaKu saat event berlangsung.
+                                    @elseif ($hasMixedCart)
+                                        Tidak tersedia karena isi keranjang mencampur beda event / Event + General.
+                                    @else
+                                        Tidak tersedia untuk produk Katalog General (non-event). Silakan gunakan pengiriman Ekspedisi.
+                                    @endif
                                 </span>
                             </span>
                         </label>
@@ -227,6 +266,64 @@
                         @endif
                     </div>
                 </section>
+
+                {{-- 3. Metode Pembayaran --}}
+                <section id="payment-section" aria-labelledby="payment-heading" class="border border-garis bg-white p-4 sm:p-6">
+                    <h2 id="payment-heading" class="font-serif text-xl font-semibold text-tinta">3. Metode Pembayaran</h2>
+                    <span aria-hidden="true" class="mt-3 block h-0.5 w-10 bg-shibori"></span>
+
+                    <p id="payment-status" role="status" class="mt-3 text-xs text-badan">
+                        Pilih salah satu metode pembayaran untuk melihat rincian biaya layanan dan melanjutkan pesanan.
+                    </p>
+
+                    @if ($groupedPaymentMethods->isEmpty())
+                        <div class="mt-4 border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                            <p>Metode pembayaran belum tersedia saat ini. Silakan hubungi admin.</p>
+                        </div>
+                    @else
+                        <fieldset class="mt-5 min-w-0 space-y-5">
+                            <legend class="sr-only">Pilih metode pembayaran</legend>
+
+                            @foreach ($groupedPaymentMethods as $groupName => $methods)
+                                <div class="space-y-2.5">
+                                    <h3 class="text-xs font-semibold uppercase tracking-wide text-badan">{{ $groupName }}</h3>
+                                    <div class="grid gap-2.5 sm:grid-cols-2">
+                                        @foreach ($methods as $method)
+                                            @php
+                                                $feePercentAttr = rtrim(rtrim(number_format($method['fee_percent'], 4, '.', ''), '0'), '.');
+                                                if ($feePercentAttr === '') {
+                                                    $feePercentAttr = '0';
+                                                }
+                                            @endphp
+                                            <label class="flex cursor-pointer items-center justify-between gap-3 border border-garis p-3.5 text-sm has-[:checked]:border-shibori has-[:checked]:bg-shibori-muda has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-shibori">
+                                                <span class="flex items-center gap-3">
+                                                    <input
+                                                        type="radio"
+                                                        name="metode_pembayaran"
+                                                        value="{{ $method['key'] }}"
+                                                        data-label="{{ $method['label'] }}"
+                                                        data-fee-flat="{{ $method['fee_flat'] }}"
+                                                        data-fee-percent="{{ $feePercentAttr }}"
+                                                        class="h-4 w-4 shrink-0 accent-shibori"
+                                                        {{ $selectedPaymentMethod === $method['key'] ? 'checked' : '' }}
+                                                    >
+                                                    <span class="font-medium text-tinta">{{ $method['label'] }}</span>
+                                                </span>
+                                                <span class="shrink-0 text-xs font-medium tabular-nums text-badan">
+                                                    {{ $formatFeeBadge($method['fee_flat'], $method['fee_percent']) }}
+                                                </span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </fieldset>
+                    @endif
+
+                    @error('metode_pembayaran')
+                        <p class="mt-3 text-xs font-medium text-red-800">{{ $message }}</p>
+                    @enderror
+                </section>
             </form>
         </div>
 
@@ -282,13 +379,9 @@
                 <div class="flex justify-between gap-3">
                     <dt class="text-badan">
                         Biaya Layanan Pembayaran
+                        <span id="summary-payment-label" class="block text-xs font-normal text-badan">Pilih metode pembayaran</span>
                     </dt>
-                    <dd id="summary-admin-fee"
-                        data-flat="{{ $adminFeeFlat }}"
-                        data-percent="{{ $adminFeePercent }}"
-                        class="font-medium tabular-nums text-tinta">
-                        —
-                    </dd>
+                    <dd id="summary-admin-fee" class="font-medium tabular-nums text-tinta">—</dd>
                 </div>
             </dl>
 
@@ -317,6 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('checkout-form');
     const metodeRadios = document.querySelectorAll('input[name="metode_pemenuhan"]');
     const addressRadios = document.querySelectorAll('input[name="user_address_id"]');
+    const paymentRadios = document.querySelectorAll('input[name="metode_pembayaran"]');
     const panelEkspedisi = document.getElementById('panel-ekspedisi');
     const panelOts = document.getElementById('panel-ots');
 
@@ -326,12 +420,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const optionsFieldset = document.getElementById('shipping-options-fieldset');
     const optionsContainer = document.getElementById('shipping-options');
 
+    const paymentSection = document.getElementById('payment-section');
+    const paymentStatusEl = document.getElementById('payment-status');
+
     const kurirInput = document.getElementById('kurir');
     const layananInput = document.getElementById('layanan_kurir');
 
     const subtotalEl = document.getElementById('summary-subtotal');
     const ongkirEl = document.getElementById('summary-ongkir');
     const courierLabelEl = document.getElementById('summary-courier-label');
+    const paymentLabelEl = document.getElementById('summary-payment-label');
     const adminFeeEl = document.getElementById('summary-admin-fee');
     const totalEl = document.getElementById('summary-total');
     const submitBtn = document.getElementById('btn-submit-checkout');
@@ -343,8 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const endpoint = shippingSection.dataset.costEndpoint;
     const weightGram = Number(shippingSection.dataset.weight || 0);
     const subtotal = Number(subtotalEl?.dataset.value || 0);
-    const adminFeeFlat = Math.max(0, Number(adminFeeEl?.dataset.flat || 0));
-    const adminFeePercent = Math.max(0, Number(adminFeeEl?.dataset.percent || 0));
+    const canUseOts = Boolean(document.querySelector('input[name="metode_pemenuhan"][value="ots_event"]:not([disabled])'));
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
         || form.querySelector('input[name="_token"]')?.value
         || '';
@@ -360,10 +457,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const formatRupiah = (angka) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(Number(angka) || 0));
 
-    function calcAdminFee(baseAmount) {
-        if (baseAmount <= 0) return 0;
-        const percentFee = adminFeePercent > 0 ? Math.ceil(baseAmount * (adminFeePercent / 100)) : 0;
-        return adminFeeFlat + percentFee;
+    function calcAdminFee(baseAmount, paymentRadio) {
+        if (baseAmount <= 0 || !paymentRadio) return 0;
+        const flat = Math.max(0, Number(paymentRadio.dataset.feeFlat || 0));
+        const percent = Math.max(0, Number(paymentRadio.dataset.feePercent || 0));
+        const percentFee = percent > 0 ? Math.ceil(Number((baseAmount * (percent / 100)).toFixed(8))) : 0;
+        return flat + percentFee;
     }
 
     function formatEtd(etd) {
@@ -380,6 +479,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return document.querySelector('input[name="user_address_id"]:checked');
     }
 
+    function getSelectedPaymentRadio() {
+        return document.querySelector('input[name="metode_pembayaran"]:checked');
+    }
+
     function setStatus(message, tone = 'normal', showRetry = false) {
         statusEl.textContent = message;
         const toneClass = {
@@ -393,41 +496,73 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function setPaymentStatus(message, tone = 'normal') {
+        if (!paymentStatusEl) return;
+        paymentStatusEl.textContent = message;
+        const toneClass = {
+            normal: 'text-badan',
+            success: 'text-emerald-950',
+            error: 'text-red-800',
+        }[tone] || 'text-badan';
+        paymentStatusEl.className = `mt-3 text-xs ${toneClass}`;
+    }
+
     function updateSummaryAndSubmit() {
         if (isSubmitting) return;
 
         const metode = getSelectedMetode();
+        const paymentRadio = getSelectedPaymentRadio();
+        const paymentLabel = paymentRadio ? (paymentRadio.dataset.label || paymentRadio.value) : 'Pilih metode pembayaran';
 
         if (metode === 'ots_event') {
-            const adminFee = calcAdminFee(subtotal);
             if (ongkirEl) ongkirEl.textContent = formatRupiah(0);
             if (courierLabelEl) courierLabelEl.textContent = 'Ambil di Booth OTS';
-            if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
-            if (totalEl) totalEl.textContent = formatRupiah(subtotal + adminFee);
             if (kurirInput) kurirInput.value = '';
             if (layananInput) layananInput.value = '';
-            submitBtn.disabled = false;
+
+            if (paymentRadio) {
+                const adminFee = calcAdminFee(subtotal, paymentRadio);
+                if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
+                if (paymentLabelEl) paymentLabelEl.textContent = paymentLabel;
+                if (totalEl) totalEl.textContent = formatRupiah(subtotal + adminFee);
+                submitBtn.disabled = false;
+            } else {
+                if (adminFeeEl) adminFeeEl.textContent = '—';
+                if (paymentLabelEl) paymentLabelEl.textContent = paymentLabel;
+                if (totalEl) totalEl.textContent = formatRupiah(subtotal);
+                submitBtn.disabled = true;
+            }
             return;
         }
 
         if (selectedOption && !isLoading) {
             const ongkirCost = Number(selectedOption.cost || 0);
             const baseAmount = subtotal + ongkirCost;
-            const adminFee = calcAdminFee(baseAmount);
 
             if (kurirInput) kurirInput.value = selectedOption.code;
             if (layananInput) layananInput.value = selectedOption.service;
             if (ongkirEl) ongkirEl.textContent = formatRupiah(ongkirCost);
             if (courierLabelEl) courierLabelEl.textContent = `${selectedOption.code} - ${selectedOption.service}`;
-            if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
-            if (totalEl) totalEl.textContent = formatRupiah(baseAmount + adminFee);
-            submitBtn.disabled = false;
+
+            if (paymentRadio) {
+                const adminFee = calcAdminFee(baseAmount, paymentRadio);
+                if (adminFeeEl) adminFeeEl.textContent = formatRupiah(adminFee);
+                if (paymentLabelEl) paymentLabelEl.textContent = paymentLabel;
+                if (totalEl) totalEl.textContent = formatRupiah(baseAmount + adminFee);
+                submitBtn.disabled = false;
+            } else {
+                if (adminFeeEl) adminFeeEl.textContent = '—';
+                if (paymentLabelEl) paymentLabelEl.textContent = paymentLabel;
+                if (totalEl) totalEl.textContent = formatRupiah(baseAmount);
+                submitBtn.disabled = true;
+            }
         } else {
             if (kurirInput) kurirInput.value = '';
             if (layananInput) layananInput.value = '';
             if (ongkirEl) ongkirEl.textContent = isLoading ? 'Menghitung...' : '—';
             if (courierLabelEl) courierLabelEl.textContent = isLoading ? '' : 'Pilih layanan kurir';
             if (adminFeeEl) adminFeeEl.textContent = isLoading ? 'Menghitung...' : '—';
+            if (paymentLabelEl) paymentLabelEl.textContent = paymentLabel;
             if (totalEl) totalEl.textContent = formatRupiah(subtotal);
             submitBtn.disabled = true;
         }
@@ -439,7 +574,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!Array.isArray(options) || options.length === 0) {
             optionsFieldset.classList.add('hidden');
-            setStatus('Tidak ada layanan kurir yang tersedia untuk alamat dan berat ini. Coba alamat lain atau pilih ambil di Booth OTS.', 'error', true);
+            const emptyMsg = canUseOts
+                ? 'Tidak ada layanan kurir yang tersedia untuk alamat dan berat ini. Coba alamat lain atau pilih ambil di Booth OTS.'
+                : 'Tidak ada layanan kurir yang tersedia untuk alamat dan berat ini. Silakan coba alamat lain.';
+            setStatus(emptyMsg, 'error', true);
             updateSummaryAndSubmit();
             return;
         }
@@ -640,6 +778,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    paymentRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio.checked) {
+                setPaymentStatus(`Metode dipilih: ${radio.dataset.label || radio.value}. Biaya layanan dihitung otomatis di Ringkasan Pesanan.`, 'success');
+                updateSummaryAndSubmit();
+            }
+        });
+    });
+
     retryBtn?.addEventListener('click', () => loadShippingOptions(true));
 
     form.addEventListener('submit', (event) => {
@@ -657,10 +804,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        if (!getSelectedPaymentRadio()) {
+            event.preventDefault();
+            setPaymentStatus('Pilih salah satu metode pembayaran terlebih dahulu.', 'error');
+            paymentSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
         isSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.textContent = 'Memproses Pesanan...';
     });
+
+    const initialPaymentRadio = getSelectedPaymentRadio();
+    if (initialPaymentRadio) {
+        setPaymentStatus(`Metode dipilih: ${initialPaymentRadio.dataset.label || initialPaymentRadio.value}. Biaya layanan dihitung otomatis di Ringkasan Pesanan.`, 'success');
+    }
 
     syncMetode();
 });
