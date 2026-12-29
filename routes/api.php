@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Http\Request;
@@ -16,7 +15,6 @@ Route::prefix('v1')->group(function () {
         'message' => 'KamaKu API nyambung!',
     ]));
 
-    Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/home', [HomeController::class, 'index']);
     Route::get('/products', [ProductController::class, 'index']);
 });
