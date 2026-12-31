@@ -14,6 +14,15 @@
         'selesai' => ['label' => 'Selesai', 'class' => 'border-slate-500 bg-slate-100 text-slate-800'],
         'dibatalkan' => ['label' => 'Dibatalkan', 'class' => 'border-red-800 bg-red-50 text-red-900'],
     ];
+
+    $paymentLabels = [
+        'pending' => ['label' => 'Menunggu Pembayaran', 'class' => 'text-amber-900'],
+        'settlement' => ['label' => 'Lunas', 'class' => 'text-emerald-900'],
+        'expire' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-900'],
+        'expired' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-900'],
+        'cancel' => ['label' => 'Dibatalkan', 'class' => 'text-red-900'],
+        'deny' => ['label' => 'Ditolak', 'class' => 'text-red-900'],
+    ];
 @endphp
 
 <div class="space-y-8">
@@ -54,6 +63,7 @@
             @foreach ($orderList as $order)
                 @php
                     $badge = $statusLabels[$order->order_status] ?? ['label' => ucfirst(str_replace('_', ' ', $order->order_status)), 'class' => 'border-slate-400 bg-slate-100 text-tinta'];
+                    $pay = $paymentLabels[$order->payment_status] ?? ['label' => ucfirst((string) $order->payment_status), 'class' => 'text-tinta'];
                 @endphp
 
                 <article aria-label="Pesanan {{ $order->kode_pesanan }}" class="border border-garis bg-white">
@@ -65,6 +75,11 @@
                                 Dipesan pada {{ $order->created_at?->format('d M Y, H:i') ?? '-' }} WIB &middot;
                                 Metode: <strong class="text-tinta">{{ $order->metode_pemenuhan === 'ots_event' ? 'Ambil di Booth OTS' : 'Ekspedisi' }}</strong>
                             </p>
+                            @if (! empty($order->payment_status))
+                                <p class="mt-1 text-xs text-badan">
+                                    Status pembayaran: <strong class="{{ $pay['class'] }}">{{ $pay['label'] }}</strong>
+                                </p>
+                            @endif
                             @if ($order->order_status === 'menunggu_pembayaran' && $order->payment_expired_at)
                                 <p class="mt-1 text-xs text-amber-900">
                                     Batas pembayaran: <strong class="tabular-nums">{{ $order->payment_expired_at->format('d M Y, H:i') }} WIB</strong>
@@ -133,7 +148,7 @@
                             <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
                                 <form method="POST"
                                       action="{{ route('customer.orders.cancel', $order) }}"
-                                      onsubmit="return confirm('Batalkan pesanan {{ $order->kode_pesanan }}? Kuota produk akan dikembalikan.')">
+                                      onsubmit="return confirm('Batalkan pesanan {{ $order->kode_pesanan }}? Quantity produk akan dikembalikan.')">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit"

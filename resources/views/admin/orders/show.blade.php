@@ -17,6 +17,16 @@
     $isTerminal = in_array($order->order_status, ['selesai', 'dibatalkan'], true);
     $inputClass = 'mt-1.5 min-h-11 w-full border border-slate-500 bg-white px-3 text-sm text-tinta focus:border-shibori focus:outline-none focus:ring-2 focus:ring-shibori';
 
+    $paymentMeta = [
+        'pending' => ['label' => 'Menunggu Pembayaran', 'class' => 'text-amber-800'],
+        'settlement' => ['label' => 'Lunas', 'class' => 'text-emerald-800'],
+        'expire' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
+        'expired' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
+        'cancel' => ['label' => 'Dibatalkan', 'class' => 'text-red-700'],
+        'deny' => ['label' => 'Ditolak', 'class' => 'text-red-700'],
+    ];
+    $currentPayment = $paymentMeta[$order->payment_status] ?? ['label' => ucfirst((string) $order->payment_status), 'class' => 'text-tinta'];
+
     // Normalisasi nomor WA (08xx -> 628xx) untuk Ekspedisi & OTS
     $rawPhone = (string) ($order->snapshot_no_telepon ?? '');
     $cleanPhone = preg_replace('/\D+/', '', $rawPhone);
@@ -51,7 +61,7 @@
 
         <p class="mt-1.5 text-xs tabular-nums text-badan">
             Dipesan pada {{ $order->created_at?->format('d M Y, H:i') }} WIB &middot;
-            Status Pembayaran: <strong class="uppercase text-tinta">{{ $order->payment_status }}</strong>
+            Status Pembayaran: <strong class="{{ $currentPayment['class'] }}">{{ $currentPayment['label'] }}</strong>
         </p>
     </div>
 

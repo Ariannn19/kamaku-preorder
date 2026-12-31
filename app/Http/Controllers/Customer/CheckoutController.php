@@ -15,6 +15,7 @@ use App\Services\RajaOngkirService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -140,19 +141,19 @@ class CheckoutController extends Controller
                 ->with('error', 'Checkout hanya bisa untuk produk dari event yang sama atau sesama produk General. Centang salah satu grup terlebih dahulu.');
         }
 
-        $canUseOts = ! $hasMixedCart;
-
         $eventNames = $eventIds->isNotEmpty()
             ? Event::whereIn('id', $eventIds)->pluck('nama_event')->values()
             : collect();
 
+        $isGeneralOnly = $hasGeneral && $eventIds->isEmpty();
+
         $event = ($eventIds->count() === 1 && ! $hasGeneral)
             ? Event::find($eventIds->first())
-            : ($eventIds->isEmpty()
-                ? Event::whereDate('tanggal_mulai', '<=', now())
-                    ->whereDate('tanggal_berakhir', '>=', now())
-                    ->first()
-                : null);
+            : null;
+
+        $canUseOts = ! $hasMixedCart
+            && $event !== null
+            && (bool) $event->is_ots_available;
 
         $subtotal = (int) $details->sum(function (ProductVariantDetail $detail) use ($cartItems): int {
             $qty = max(1, (int) ($cartItems[$detail->id]['qty'] ?? 1));
@@ -170,8 +171,10 @@ class CheckoutController extends Controller
         });
 
         $ongkosKirim = 0;
-        $adminFeeFlat = max(0, (int) config('midtrans.admin_fee_flat', 0));
-        $adminFeePercent = max(0.0, (float) config('midtrans.admin_fee_percent', 0));
+        $paymentMethods = array_filter(
+            (array) config('midtrans.payment_methods', []),
+            fn (array $method): bool => (bool) ($method['active'] ?? false)
+        );
 
         return view('customer.checkout.index', compact(
             'cartItems',
@@ -179,6 +182,7 @@ class CheckoutController extends Controller
             'event',
             'eventNames',
             'hasGeneral',
+            'isGeneralOnly',
             'hasMultipleEvents',
             'hasMixedEventAndGeneral',
             'hasMixedCart',
@@ -186,8 +190,7 @@ class CheckoutController extends Controller
             'subtotal',
             'ongkosKirim',
             'totalBeratGram',
-            'adminFeeFlat',
-            'adminFeePercent'
+            'paymentMethods'
         ));
     }
 
@@ -219,18 +222,27 @@ class CheckoutController extends Controller
             ];
         }
 
+        $activePaymentKeys = array_keys(array_filter(
+            (array) config('midtrans.payment_methods', []),
+            fn (array $method): bool => (bool) ($method['active'] ?? false)
+        ));
+
         $validated = $request->validate([
             'metode_pemenuhan' => ['required', 'in:ekspedisi,ots_event'],
+            'metode_pembayaran' => ['required', 'string', Rule::in($activePaymentKeys)],
             'user_address_id' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'integer', 'exists:user_addresses,id'],
             'kurir' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'string', 'max:30'],
             'layanan_kurir' => ['required_if:metode_pemenuhan,ekspedisi', 'nullable', 'string', 'max:50'],
         ], [
+            'metode_pembayaran.required' => 'Pilih metode pembayaran terlebih dahulu.',
+            'metode_pembayaran.in' => 'Metode pembayaran yang dipilih tidak valid atau sedang tidak aktif.',
             'user_address_id.required_if' => 'Pilih alamat pengiriman terlebih dahulu untuk metode ekspedisi.',
             'kurir.required_if' => 'Pilih kurir pengiriman terlebih dahulu.',
             'layanan_kurir.required_if' => 'Pilih layanan kurir terlebih dahulu (mis. REG / EZ / Pos Reguler).',
         ]);
 
         $metode = $validated['metode_pemenuhan'];
+        $metodePembayaran = $validated['metode_pembayaran'];
         $address = null;
 
         ksort($cart);
@@ -298,6 +310,7 @@ class CheckoutController extends Controller
                 $detailIds,
                 $user,
                 $metode,
+                $metodePembayaran,
                 $address,
                 $estimatedWeight,
                 $ongkir,
@@ -400,7 +413,23 @@ class CheckoutController extends Controller
                 }
 
                 $eventId = ($uniqueEventIds->count() === 1 && ! $hasGeneral) ? $uniqueEventIds->first() : null;
-                $biayaAdmin = MidtransService::calculateAdminFee($subtotal + $ongkir);
+
+                if ($metode === 'ots_event') {
+                    if ($eventId === null) {
+                        throw ValidationException::withMessages([
+                            'metode_pemenuhan' => 'Pengambilan di Booth OTS hanya tersedia untuk produk Event.',
+                        ]);
+                    }
+
+                    $otsEvent = Event::find($eventId);
+                    if (! $otsEvent || ! $otsEvent->is_ots_available) {
+                        throw ValidationException::withMessages([
+                            'metode_pemenuhan' => 'Pengambilan di Booth OTS untuk event ini sudah tidak tersedia.',
+                        ]);
+                    }
+                }
+
+                $biayaAdmin = MidtransService::calculateAdminFee($subtotal + $ongkir, $metodePembayaran);
                 $totalBayar = $subtotal + $ongkir + $biayaAdmin;
 
                 $order = Order::create([
@@ -423,6 +452,7 @@ class CheckoutController extends Controller
                     'biaya_admin_midtrans' => $biayaAdmin,
                     'total_bayar' => $totalBayar,
                     'payment_status' => 'pending',
+                    'metode_pembayaran' => $metodePembayaran,
                     'payment_expired_at' => now()->addHour(),
                     'order_status' => 'menunggu_pembayaran',
                 ]);

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Services\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class MidtransController extends Controller
 {
@@ -36,12 +37,28 @@ class MidtransController extends Controller
             return response()->json(['message' => 'Order not found'], 404);
         }
 
+        if (
+            $grossAmount === ''
+            || ! is_numeric($grossAmount)
+            || (int) round((float) $grossAmount) !== (int) $order->total_bayar
+        ) {
+            Log::warning('Midtrans webhook gross_amount mismatch', [
+                'order_id' => $order->kode_pesanan,
+                'expected' => (int) $order->total_bayar,
+                'received' => $grossAmount,
+            ]);
+
+            return response()->json(['message' => 'Gross amount mismatch'], 422);
+        }
+
+        $paymentMethod = MidtransService::extractPaymentMethodFromPayload($request->all());
+
         $midtrans->applyTransactionUpdate(
             $order,
             (string) $request->input('transaction_status', ''),
             $request->filled('fraud_status') ? (string) $request->input('fraud_status') : null,
             $request->filled('transaction_id') ? (string) $request->input('transaction_id') : null,
-            $request->filled('payment_type') ? (string) $request->input('payment_type') : null,
+            $paymentMethod,
         );
 
         return response()->json(['message' => 'Notification processed']);

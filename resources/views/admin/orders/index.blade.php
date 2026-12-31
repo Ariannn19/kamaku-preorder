@@ -16,14 +16,121 @@
     $paymentMeta = [
         'pending' => ['label' => 'Menunggu', 'class' => 'text-amber-800'],
         'settlement' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
-        'paid' => ['label' => 'Lunas', 'class' => 'font-semibold text-emerald-800'],
         'expire' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
         'expired' => ['label' => 'Kedaluwarsa', 'class' => 'text-red-700'],
         'cancel' => ['label' => 'Dibatalkan', 'class' => 'text-red-700'],
+        'deny' => ['label' => 'Ditolak', 'class' => 'text-red-700'],
     ];
 
     $totalSemua = $statusCounts->sum();
 @endphp
+
+@push('head')
+<style>
+    .order-ref-box {
+        margin-bottom: 16px;
+        border: 1px solid #dbe3ef;
+        border-radius: 10px;
+        background: #f8fafc;
+        overflow: hidden;
+        font-size: 12.5px;
+        color: #334155;
+    }
+    .order-ref-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 16px;
+        cursor: pointer;
+        list-style: none;
+        font-weight: 600;
+        color: #0f172a;
+        background: #f1f5f9;
+        user-select: none;
+    }
+    .order-ref-summary::-webkit-details-marker {
+        display: none;
+    }
+    .order-ref-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+    .order-ref-hint {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #64748b;
+    }
+    .order-ref-chevron {
+        transition: transform 0.2s ease;
+        color: #475569;
+    }
+    .order-ref-box[open] .order-ref-chevron {
+        transform: rotate(180deg);
+    }
+    .order-ref-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 14px 16px;
+        border-top: 1px solid #e2e8f0;
+        background: #ffffff;
+    }
+    @media (max-width: 768px) {
+        .order-ref-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .order-ref-card {
+        min-width: 0;
+        border-radius: 8px;
+        padding: 12px 14px;
+        border: 1px solid #e2e8f0;
+        border-left-width: 4px;
+    }
+    .order-ref-card--pay {
+        border-left-color: #2563eb;
+        background: #eff6ff;
+    }
+    .order-ref-card--flow {
+        border-left-color: #d97706;
+        background: #fffbeb;
+    }
+    .order-ref-title {
+        margin: 0 0 8px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .order-ref-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 7px;
+    }
+    .order-ref-item {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        line-height: 1.45;
+    }
+    .order-ref-pill {
+        flex-shrink: 0;
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid rgba(15, 23, 42, 0.14);
+        color: #0f172a;
+    }
+</style>
+@endpush
 
 <div class="mx-auto max-w-6xl space-y-6 font-sans text-tinta">
     {{-- Header Halaman --}}
@@ -63,6 +170,75 @@
 
     {{-- Kartu Tabel Pesanan --}}
     <div class="border border-garis bg-white">
+
+    <details class="order-ref-box">
+    <summary class="order-ref-summary">
+        <span>Referensi Arti Status Pesanan</span>
+        <span class="order-ref-meta">
+            <span class="order-ref-hint">Klik untuk buka</span>
+            <span class="order-ref-chevron">▾</span>
+        </span>
+    </summary>
+
+    <div class="order-ref-grid">
+        <div class="order-ref-card order-ref-card--pay">
+            <p class="order-ref-title">Status Pembayaran</p>
+            <ul class="order-ref-list">
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Menunggu</span>
+                    <span>Pembeli belum menyelesaikan pembayaran.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Lunas</span>
+                    <span>Pembayaran sudah masuk dan terkonfirmasi.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Kedaluwarsa</span>
+                    <span>Batas waktu bayar habis sebelum dibayar.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Dibatalkan</span>
+                    <span>Transaksi dibatalkan dan tidak diproses.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Ditolak</span>
+                    <span>Pembayaran gagal atau ditolak sistem bayar.</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="order-ref-card order-ref-card--flow">
+            <p class="order-ref-title">Status Pesanan</p>
+            <ul class="order-ref-list">
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Menunggu Pembayaran</span>
+                    <span>Menunggu pembeli bayar, Qty barang kembali jika batal.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Sedang Diproduksi</span>
+                    <span>Pesanan lunas dan sedang dibuat/disiapkan.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Siap Diambil</span>
+                    <span>Barang sudah siap diambil di booth (khusus OTS).</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Dikirim</span>
+                    <span>Paket sudah diserahkan ke kurir (khusus Ekspedisi).</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Selesai</span>
+                    <span>Barang sudah diterima pembeli dan proses tuntas.</span>
+                </li>
+                <li class="order-ref-item">
+                    <span class="order-ref-pill">Dibatalkan</span>
+                    <span>Pesanan tidak dilanjutkan (sudah batal).</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+</details>
+
         <div class="border-b border-garis px-6 py-4">
             <form method="GET" action="{{ route('admin.orders.index') }}" class="flex flex-wrap items-center gap-2.5">
                 @if (request()->filled('status'))

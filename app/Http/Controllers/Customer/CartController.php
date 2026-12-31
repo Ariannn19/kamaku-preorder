@@ -45,7 +45,7 @@ class CartController extends Controller
                 continue;
             }
 
-            $maxQty = $this->resolveMaxAllowedQty($product, $detail);
+            $maxQty = $this->resolveMaxAllowedQty($detail);
             if ($maxQty <= 0) {
                 $cartRow->delete();
                 $warnings[] = "{$product->nama_produk} ({$variant->nama_varian} / {$detail->spesifikasi}) dihapus karena stok PO sudah habis.";
@@ -98,7 +98,7 @@ class CartController extends Controller
             return back()->with('error', $pesanStatus);
         }
 
-        $maxQty = $this->resolveMaxAllowedQty($product, $detail);
+        $maxQty = $this->resolveMaxAllowedQty($detail);
         if ($maxQty <= 0) {
             return back()->with('error', 'Stok pre-order untuk varian dan spesifikasi ini sudah habis.');
         }
@@ -184,7 +184,7 @@ class CartController extends Controller
                 ->with('error', 'Item dihapus karena varian tidak tersedia atau periode pre-order produk sudah ditutup.');
         }
 
-        $maxQty = $this->resolveMaxAllowedQty($product, $detailModel);
+        $maxQty = $this->resolveMaxAllowedQty($detailModel);
         if ($maxQty <= 0) {
             $cartRow->delete();
 
@@ -271,21 +271,12 @@ class CartController extends Controller
         ];
     }
 
-    private function resolveMaxAllowedQty(Product $product, ProductVariantDetail $detail): int
+    private function resolveMaxAllowedQty(ProductVariantDetail $detail): int
     {
-        $sisaStok = $detail->quantity !== null
-            ? max(0, (int) $detail->quantity - (int) $detail->quantity_terpakai)
-            : null;
+        if ($detail->quantity === null) {
+            return 99;
+        }
 
-        $batasOrder = ($product->maks_qty_per_order !== null && $product->maks_qty_per_order > 0)
-            ? (int) $product->maks_qty_per_order
-            : null;
-
-        return match (true) {
-            $batasOrder !== null && $sisaStok !== null => min($batasOrder, $sisaStok),
-            $batasOrder !== null => $batasOrder,
-            $sisaStok !== null => $sisaStok,
-            default => 99,
-        };
+        return max(0, (int) $detail->quantity - (int) $detail->quantity_terpakai);
     }
 }

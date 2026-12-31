@@ -162,13 +162,13 @@ class OrderController extends Controller
         $current = $order->order_status;
 
         return match ($current) {
-            'menunggu_pembayaran' => in_array($order->payment_status, ['paid', 'settlement'], true)
+            'menunggu_pembayaran' => $order->payment_status === 'settlement'
                 ? ['menunggu_pembayaran', 'diproduksi', 'dibatalkan']
                 : ['menunggu_pembayaran', 'dibatalkan'],
 
             'diproduksi' => $order->metode_pemenuhan === 'ots_event'
-                ? ['diproduksi', 'siap_diambil', 'dibatalkan']
-                : ['diproduksi', 'dikirim', 'dibatalkan'],
+                ? ['diproduksi', 'siap_diambil']
+                : ['diproduksi', 'dikirim'],
 
             'siap_diambil' => ['siap_diambil', 'selesai'],
 

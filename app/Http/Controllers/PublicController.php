@@ -29,22 +29,29 @@ class PublicController extends Controller
         $selectedEvent = null;
         $tipeAktif = '';
 
-        $eventParam =$request->input('event');
-        $tipeParam =$request->input('tipe');
+        $eventParam = $request->input('event');
+        $tipeParam = $request->input('tipe');
 
         if ($eventParam === 'general') {
-            $tipeAktif = 'general';$query->whereNull('event_id');
-        } elseif ($request->filled('event') && ctype_digit((string) $eventParam)) {$selectedEvent = Event::find((int) $eventParam);$tipeAktif = 'event';
-            $query->where('event_id', (int)$eventParam);
+            $tipeAktif = 'general';
+            $query->whereNull('event_id');
+        } elseif ($request->filled('event') && ctype_digit((string) $eventParam)) {
+            $selectedEvent = Event::find((int) $eventParam);
+            $tipeAktif = 'event';
+            $query->where('event_id', (int) $eventParam);
         } elseif ($request->filled('event')) {
-            $query->whereRaw('1 = 0'); } elseif ($tipeParam === 'event') {
-            $tipeAktif = 'event';$query->whereNotNull('event_id');
+            $query->whereRaw('1 = 0');
+        } elseif ($tipeParam === 'event') {
+            $tipeAktif = 'event';
+            $query->whereNotNull('event_id');
         } elseif ($tipeParam === 'general') {
-            $tipeAktif = 'general';$query->whereNull('event_id');
+            $tipeAktif = 'general';
+            $query->whereNull('event_id');
         }
 
-        if ($request->filled('kategori')) {$query->whereHas('categories', function ($q) use ($request) {
-                $q->where('slug',$request->kategori);
+        if ($request->filled('kategori')) {
+            $query->whereHas('categories', function ($q) use ($request) {
+                $q->where('slug', $request->kategori);
             });
         }
 
@@ -76,8 +83,9 @@ class PublicController extends Controller
             $query->latest();
         }
 
-        $products =$query->paginate(8)->withQueryString();
-        $categories = Category::all();$events = Event::all();
+        $products = $query->paginate(8)->withQueryString();
+        $categories = Category::all();
+        $events = Event::all();
 
         return view('public.products.index', compact(
             'products',

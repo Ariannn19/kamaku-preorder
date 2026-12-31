@@ -34,13 +34,76 @@ export function formatDateOnly(ymd: string | null): string {
   }).format(date);
 }
 
-// Merapikan format Midtrans seperti "Bank Transfer:bca" -> "Transfer VA BCA"
-export function formatPaymentMethodLabel(label: string): string {
-  if (!label || label === "-") return "-";
-  const lower = label.toLowerCase();
-  if (lower.startsWith("bank transfer:")) {
-    const bank = label.split(":")[1]?.trim().toUpperCase();
-    return bank ? `VA ${bank}` : "Transfer VA";
+// Diselaraskan dengan config/midtrans.php & ReportQueryService::FALLBACK_PAYMENT_METHOD_LABELS
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  qris: "QRIS",
+  bank_transfer: "Transfer VA",
+  "bank_transfer:bca": "BCA Virtual Account",
+  "bank_transfer:bni": "BNI Virtual Account",
+  "bank_transfer:bri": "BRI Virtual Account",
+  "bank_transfer:permata": "Permata Virtual Account",
+  "bank_transfer:cimb": "CIMB Niaga Virtual Account",
+  "bank_transfer:mandiri": "Mandiri Virtual Account",
+  echannel: "Mandiri Bill Payment",
+  gopay: "GoPay",
+  shopeepay: "ShopeePay",
+  cstore: "Gerai Retail",
+  "cstore:alfamart": "Alfamart",
+  "cstore:indomaret": "Indomaret",
+  credit_card: "Kartu Kredit",
+};
+
+function toTitleWords(value: string): string {
+  return value
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+// Merapikan format metode pembayaran backend "tipe:kanal" (contoh: "bank_transfer:bca" -> "BCA Virtual Account")
+export function formatPaymentMethodLabel(
+  label: string | null | undefined
+): string {
+  const raw = label?.trim() ?? "";
+  if (!raw || raw === "-") return "-";
+
+  const normalized = raw
+    .toLowerCase()
+    .replace(/\s*:\s*/g, ":")
+    .replace(/\s+/g, "_");
+
+  const mapped = PAYMENT_METHOD_LABELS[normalized];
+  if (mapped) return mapped;
+
+  const colonIdx = normalized.indexOf(":");
+  if (colonIdx === -1) {
+    return toTitleWords(normalized);
   }
-  return label;
+
+  const type = normalized.slice(0, colonIdx);
+  const channel = normalized.slice(colonIdx + 1);
+
+  if (!type && !channel) return "-";
+  if (!channel) return PAYMENT_METHOD_LABELS[type] ?? toTitleWords(type);
+  if (!type) return PAYMENT_METHOD_LABELS[channel] ?? toTitleWords(channel);
+
+  if (type === "bank_transfer") {
+    const bankName =
+      channel.length <= 4 ? channel.toUpperCase() : toTitleWords(channel);
+    return `${bankName} Virtual Account`;
+  }
+
+  if (type === "echannel") {
+    return "Mandiri Bill Payment";
+  }
+
+  if (type === "cstore") {
+    return PAYMENT_METHOD_LABELS[channel] ?? toTitleWords(channel);
+  }
+
+  const typeLabel = PAYMENT_METHOD_LABELS[type] ?? toTitleWords(type);
+  const channelLabel = PAYMENT_METHOD_LABELS[channel] ?? toTitleWords(channel);
+
+  return `${typeLabel} (${channelLabel})`;
 }

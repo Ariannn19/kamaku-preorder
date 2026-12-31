@@ -21,9 +21,9 @@
     $paymentMeta = [
         'pending' => 'text-amber-800',
         'settlement' => 'font-semibold text-emerald-800',
-        'paid' => 'font-semibold text-emerald-800',
         'expire' => 'text-red-700',
         'cancel' => 'text-red-700',
+        'deny' => 'text-red-700',
     ];
 
     $activeFilterCount = collect([

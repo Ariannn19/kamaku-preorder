@@ -107,8 +107,8 @@ Route::middleware(['auth', 'role:customer'])
         // Keranjang Belanja (T-08b)
         Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
         Route::post('/keranjang', [CartController::class, 'store'])->name('cart.store');
-        Route::patch('/keranjang/{variant}', [CartController::class, 'update'])->name('cart.update');
-        Route::delete('/keranjang/{variant}', [CartController::class, 'destroy'])->name('cart.destroy');
+        Route::patch('/keranjang/{detail}', [CartController::class, 'update'])->name('cart.update');
+        Route::delete('/keranjang/{detail}', [CartController::class, 'destroy'])->name('cart.destroy');
 
         // Buku Alamat Pengiriman (T-08a)
         Route::get('/alamat', [AddressController::class, 'index'])->name('addresses.index');
