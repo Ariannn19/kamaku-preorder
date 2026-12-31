@@ -116,6 +116,11 @@ class ReportExportService
         $this->formatNumericColumns($sheet, $lastDataRow, [12, 13, 14, 15]);
         $sheet->setAutoFilter('A5:'.Coordinate::stringFromColumnIndex(count($headers)).$lastDataRow);
 
+        $this->setString($sheet, 1, $row, 'TOTAL');
+        $sheet->setCellValueExplicit("B{$row}", "=COUNTA(B6:B{$lastDataRow})", DataType::TYPE_FORMULA);
+        $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $this->setString($sheet, 3, $row, 'pesanan');
+
         $this->setString($sheet, 11, $row, 'TOTAL');
         foreach ([12, 13, 14, 15] as $col) {
             $colLetter = Coordinate::stringFromColumnIndex($col);
@@ -167,13 +172,18 @@ class ReportExportService
         $this->formatNumericColumns($sheet, $lastDataRow, [5, 6, 7, 8]);
         $sheet->setAutoFilter('A5:'.Coordinate::stringFromColumnIndex(count($headers)).$lastDataRow);
 
+        $this->setString($sheet, 1, $row, 'TOTAL');
+        $sheet->setCellValueExplicit("B{$row}", "=COUNTA(B6:B{$lastDataRow})", DataType::TYPE_FORMULA);
+        $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $this->setString($sheet, 3, $row, 'baris');
+
         $this->setString($sheet, 5, $row, 'TOTAL');
         foreach ([6, 7, 8] as $col) {
             $colLetter = Coordinate::stringFromColumnIndex($col);
             $sheet->setCellValueExplicit("{$colLetter}{$row}", "=SUM({$colLetter}6:{$colLetter}{$lastDataRow})", DataType::TYPE_FORMULA);
             $sheet->getStyle("{$colLetter}{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
-        $sheet->getStyle("A{$row}:".Coordinate::stringFromColumnIndex(count($headers)).$row)->getFont()->setBold(true);
+        $sheet->getStyle("A{$row}:" . Coordinate::stringFromColumnIndex(count($headers)) . $row)->getFont()->setBold(true);
     }
 
     private function buildFulfillmentSheet(Worksheet $sheet, Request $request, User $user, string $filterText): void

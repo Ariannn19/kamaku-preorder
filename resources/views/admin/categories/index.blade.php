@@ -49,8 +49,7 @@
             <table class="min-w-full divide-y divide-garis text-left text-sm">
                 <thead class="bg-shibori-muda text-xs font-semibold uppercase tracking-wider text-tinta">
                     <tr>
-                        <th scope="col" class="px-6 py-3.5">Nama Kategori</th>
-                        <th scope="col" class="px-4 py-3.5">Slug</th>
+                        <th scope="col" class="px-6 py-3.5">Nama Kategori</th>                     
                         <th scope="col" class="px-4 py-3.5">Jumlah Produk</th>
                         <th scope="col" class="px-6 py-3.5 text-right">Aksi</th>
                     </tr>
@@ -74,7 +73,6 @@
                                     </button>
                                 </form>
                             </td>
-                            <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-badan">{{ $category->slug }}</td>
                             <td class="whitespace-nowrap px-4 py-3 tabular-nums text-tinta">
                                 {{ $category->products_count ?? $category->products->count() }} produk
                             </td>

@@ -677,5 +677,272 @@ class DatabaseSeeder extends Seeder
             'status_baru' => 'selesai',
             'keterangan' => 'Pesanan diterima pelanggan dan dinyatakan selesai.',
         ]);
+
+        // Order 7: Event TPJazz, Ekspedisi, settlement -> selesai (bulan lalu)
+        $order7 = Order::create([
+            'kode_pesanan' => 'KMK-20261218-0007',
+            'user_id' => $customerA->id,
+            'event_id' => $eventTpJazz->id,
+            'metode_pemenuhan' => 'ekspedisi',
+            'snapshot_nama_penerima' => 'Customer A',
+            'snapshot_no_telepon' => '083333333333',
+            'snapshot_alamat_lengkap' => 'Jl. Ir. H. Juanda No. 10, Dago, Coblong, Kota Bandung, Jawa Barat',
+            'snapshot_kode_pos' => '40135',
+            'total_berat_gram' => 1150,
+            'kurir' => 'JNE',
+            'layanan_kurir' => 'REG',
+            'estimasi_pengiriman' => '2-3 hari',
+            'nomor_resi' => 'JNE001234567890',
+            'subtotal' => 585000,
+            'ongkos_kirim' => 18000,
+            'biaya_admin_midtrans' => 4000,
+            'total_bayar' => 607000,
+            'payment_status' => 'settlement',
+            'snap_token' => 'dummy-snap-0007',
+            'midtrans_transaction_id' => 'mt-trx-20261218-0007',
+            'metode_pembayaran' => 'bank_transfer:bca',
+            'payment_expired_at' => now()->subMonthNoOverflow()->setDay(15)->setTime(15, 0),
+            'paid_at' => now()->subMonthNoOverflow()->setDay(15)->setTime(14, 30),
+            'order_status' => 'selesai',
+            'estimasi_selesai' => now()->subMonthNoOverflow()->setDay(25)->toDateString(),
+            'catatan_admin' => 'Pesanan uji bulan lalu sudah diterima pelanggan.',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order7->id,
+            'product_id' => $produkTumbler->id,
+            'product_variant_detail_id' => $detTumblerKuning750->id,
+            'snapshot_nama_produk' => $produkTumbler->nama_produk,
+            'snapshot_varian' => 'Kuning',
+            'snapshot_spesifikasi' => '750 ml',
+            'snapshot_harga_asli' => 185000,
+            'snapshot_harga_satuan' => 165000,
+            'snapshot_berat_gram' => 350,
+            'qty' => 1,
+            'subtotal_item' => 165000,
+        ]);
+        OrderItem::create([
+            'order_id' => $order7->id,
+            'product_id' => $produkTumbler->id,
+            'product_variant_detail_id' => $detTumblerKuning800->id,
+            'snapshot_nama_produk' => $produkTumbler->nama_produk,
+            'snapshot_varian' => 'Kuning',
+            'snapshot_spesifikasi' => '800 ml',
+            'snapshot_harga_asli' => 210000,
+            'snapshot_harga_satuan' => 210000,
+            'snapshot_berat_gram' => 400,
+            'qty' => 2,
+            'subtotal_item' => 420000,
+        ]);
+
+        OrderStatusLog::create([
+            'order_id' => $order7->id,
+            'changed_by' => null,
+            'status_lama' => 'menunggu_pembayaran',
+            'status_baru' => 'diproduksi',
+            'keterangan' => 'Pembayaran VA BCA terverifikasi melalui Webhook Midtrans.',
+        ]);
+        OrderStatusLog::create([
+            'order_id' => $order7->id,
+            'changed_by' => $admin->id,
+            'status_lama' => 'dikirim',
+            'status_baru' => 'selesai',
+            'keterangan' => 'Pesanan diterima pelanggan dan dinyatakan selesai.',
+        ]);
+
+        // Order 8: Event Pasar Seni, OTS, settlement -> diproduksi (bulan ini)
+        $order8 = Order::create([
+            'kode_pesanan' => 'KMK-20261218-0008',
+            'user_id' => $customerB->id,
+            'event_id' => $eventPasarSeni->id,
+            'metode_pemenuhan' => 'ots_event',
+            'snapshot_nama_penerima' => 'Customer B',
+            'snapshot_no_telepon' => '084444444444',
+            'snapshot_alamat_lengkap' => null,
+            'snapshot_kode_pos' => null,
+            'total_berat_gram' => 0,
+            'subtotal' => 250000,
+            'ongkos_kirim' => 0,
+            'biaya_admin_midtrans' => 1750,
+            'total_bayar' => 251750,
+            'payment_status' => 'settlement',
+            'snap_token' => 'dummy-snap-0008',
+            'midtrans_transaction_id' => 'mt-trx-20261218-0008',
+            'metode_pembayaran' => 'qris',
+            'payment_expired_at' => now()->addMinutes(45),
+            'paid_at' => now()->subMinutes(15),
+            'order_status' => 'diproduksi',
+            'estimasi_selesai' => now()->addDays(10)->toDateString(),
+            'catatan_admin' => 'Pesanan uji ambil di booth Pasar Seni.',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order8->id,
+            'product_id' => $produkToteBag->id,
+            'product_variant_detail_id' => $detToteCreamStd->id,
+            'snapshot_nama_produk' => $produkToteBag->nama_produk,
+            'snapshot_varian' => 'Broken White',
+            'snapshot_spesifikasi' => 'Standard',
+            'snapshot_harga_asli' => 150000,
+            'snapshot_harga_satuan' => 125000,
+            'snapshot_berat_gram' => 250,
+            'qty' => 2,
+            'subtotal_item' => 250000,
+        ]);
+
+        OrderStatusLog::create([
+            'order_id' => $order8->id,
+            'changed_by' => $customerB->id,
+            'status_lama' => null,
+            'status_baru' => 'menunggu_pembayaran',
+            'keterangan' => 'Pesanan dibuat oleh pelanggan.',
+        ]);
+        OrderStatusLog::create([
+            'order_id' => $order8->id,
+            'changed_by' => null,
+            'status_lama' => 'menunggu_pembayaran',
+            'status_baru' => 'diproduksi',
+            'keterangan' => 'Pembayaran QRIS terverifikasi otomatis melalui Webhook Midtrans.',
+        ]);
+
+        // Order 9: General, Ekspedisi, pending -> menunggu_pembayaran
+        $order9 = Order::create([
+            'kode_pesanan' => 'KMK-20261218-0009',
+            'user_id' => $customerA->id,
+            'event_id' => null,
+            'metode_pemenuhan' => 'ekspedisi',
+            'snapshot_nama_penerima' => 'Customer A',
+            'snapshot_no_telepon' => '083333333333',
+            'snapshot_alamat_lengkap' => 'Jl. Jenderal Sudirman Kav. 52, Senayan, Kebayoran Baru, Kota Jakarta Selatan, DKI Jakarta',
+            'snapshot_kode_pos' => '12190',
+            'total_berat_gram' => 620,
+            'kurir' => 'SICEPAT',
+            'layanan_kurir' => 'BEST',
+            'estimasi_pengiriman' => '1-2 hari',
+            'subtotal' => 730000,
+            'ongkos_kirim' => 22000,
+            'biaya_admin_midtrans' => 15040,
+            'total_bayar' => 767040,
+            'payment_status' => 'pending',
+            'snap_token' => 'dummy-snap-0009',
+            'metode_pembayaran' => 'gopay',
+            'payment_expired_at' => now()->addMinutes(45),
+            'paid_at' => null,
+            'order_status' => 'menunggu_pembayaran',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order9->id,
+            'product_id' => $produkKemeja->id,
+            'product_variant_detail_id' => $detKemejaIndigoM->id,
+            'snapshot_nama_produk' => $produkKemeja->nama_produk,
+            'snapshot_varian' => 'Indigo Alam',
+            'snapshot_spesifikasi' => 'M',
+            'snapshot_harga_asli' => 385000,
+            'snapshot_harga_satuan' => 345000,
+            'snapshot_berat_gram' => 300,
+            'qty' => 1,
+            'subtotal_item' => 345000,
+        ]);
+        OrderItem::create([
+            'order_id' => $order9->id,
+            'product_id' => $produkKemeja->id,
+            'product_variant_detail_id' => $detKemejaIndigoL->id,
+            'snapshot_nama_produk' => $produkKemeja->nama_produk,
+            'snapshot_varian' => 'Indigo Alam',
+            'snapshot_spesifikasi' => 'L',
+            'snapshot_harga_asli' => 385000,
+            'snapshot_harga_satuan' => 385000,
+            'snapshot_berat_gram' => 320,
+            'qty' => 1,
+            'subtotal_item' => 385000,
+        ]);
+
+        OrderStatusLog::create([
+            'order_id' => $order9->id,
+            'changed_by' => $customerA->id,
+            'status_lama' => null,
+            'status_baru' => 'menunggu_pembayaran',
+            'keterangan' => 'Pesanan dibuat, menunggu pembayaran dalam 60 menit.',
+        ]);
+
+        // Order 10: General, Ekspedisi, settlement -> dikirim (bulan ini, multi-unit)
+        $order10 = Order::create([
+            'kode_pesanan' => 'KMK-20261218-0010',
+            'user_id' => $customerB->id,
+            'event_id' => null,
+            'metode_pemenuhan' => 'ekspedisi',
+            'snapshot_nama_penerima' => 'Customer B',
+            'snapshot_no_telepon' => '084444444444',
+            'snapshot_alamat_lengkap' => 'Jl. Suroto No. 18, Kotabaru, Gondokusuman, Kota Yogyakarta, DI Yogyakarta',
+            'snapshot_kode_pos' => '55224',
+            'total_berat_gram' => 1300,
+            'kurir' => 'JNE',
+            'layanan_kurir' => 'REG',
+            'estimasi_pengiriman' => '2-3 hari',
+            'nomor_resi' => 'JNE009876543210',
+            'subtotal' => 1480000,
+            'ongkos_kirim' => 20000,
+            'biaya_admin_midtrans' => 30000,
+            'total_bayar' => 1530000,
+            'payment_status' => 'settlement',
+            'snap_token' => 'dummy-snap-0010',
+            'midtrans_transaction_id' => 'mt-trx-20261218-0010',
+            'metode_pembayaran' => 'gopay',
+            'payment_expired_at' => now()->startOfMonth()->addHour(),
+            'paid_at' => now()->startOfMonth()->addMinutes(30),
+            'order_status' => 'dikirim',
+            'estimasi_selesai' => now()->addDays(14)->toDateString(),
+            'catatan_admin' => 'Pesanan uji bulan ini dengan beberapa unit dan sudah dikirim.',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order10->id,
+            'product_id' => $produkKemeja->id,
+            'product_variant_detail_id' => $detKemejaIndigoM->id,
+            'snapshot_nama_produk' => $produkKemeja->nama_produk,
+            'snapshot_varian' => 'Indigo Alam',
+            'snapshot_spesifikasi' => 'M',
+            'snapshot_harga_asli' => 385000,
+            'snapshot_harga_satuan' => 345000,
+            'snapshot_berat_gram' => 300,
+            'qty' => 2,
+            'subtotal_item' => 690000,
+        ]);
+        OrderItem::create([
+            'order_id' => $order10->id,
+            'product_id' => $produkKemeja->id,
+            'product_variant_detail_id' => $detKemejaSoganAll->id,
+            'snapshot_nama_produk' => $produkKemeja->nama_produk,
+            'snapshot_varian' => 'Sogan Cokelat',
+            'snapshot_spesifikasi' => 'All Size',
+            'snapshot_harga_asli' => 395000,
+            'snapshot_harga_satuan' => 395000,
+            'snapshot_berat_gram' => 350,
+            'qty' => 2,
+            'subtotal_item' => 790000,
+        ]);
+
+        OrderStatusLog::create([
+            'order_id' => $order10->id,
+            'changed_by' => $customerB->id,
+            'status_lama' => null,
+            'status_baru' => 'menunggu_pembayaran',
+            'keterangan' => 'Pesanan dibuat oleh pelanggan.',
+        ]);
+        OrderStatusLog::create([
+            'order_id' => $order10->id,
+            'changed_by' => null,
+            'status_lama' => 'menunggu_pembayaran',
+            'status_baru' => 'diproduksi',
+            'keterangan' => 'Pembayaran GoPay terverifikasi otomatis melalui Webhook Midtrans.',
+        ]);
+        OrderStatusLog::create([
+            'order_id' => $order10->id,
+            'changed_by' => $admin->id,
+            'status_lama' => 'diproduksi',
+            'status_baru' => 'dikirim',
+            'keterangan' => 'Pesanan dikirim via JNE (REG) dengan resi JNE009876543210.',
+        ]);
     }
 }

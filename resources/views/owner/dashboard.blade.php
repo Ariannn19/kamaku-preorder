@@ -79,9 +79,9 @@
             </div>
 
             <div class="border border-garis bg-white p-5">
-                <p class="text-xs font-medium uppercase tracking-wider text-badan">Rata-rata / Pesanan</p>
+                <p class="text-xs font-medium uppercase tracking-wider text-badan">Rata-rata Omzet / Pesanan</p>
                 <p class="mt-2 font-serif text-2xl font-semibold tabular-nums text-tinta">
-                    Rp {{ number_format((int) ($monthlySummary['rata_rata_pesanan'] ?? 0), 0, ',', '.') }}
+                    Rp {{ number_format((int) round((float) ($monthlySummary['rata_rata_omzet'] ?? 0)), 0, ',', '.') }}
                 </p>
             </div>
         </div>
@@ -356,7 +356,7 @@
                 <tbody class="divide-y divide-garis bg-white">
                     @foreach ($channelSummary as $channel)
                     @php
-                        $channelWidth = min(100, max(0, (float) $channel['percentage']));
+                    $channelWidth = min(100, max(0, (float) $channel['percentage']));
                     @endphp
                     <tr class="hover:bg-kanvas">
                         <td class="px-4 py-3 font-medium text-tinta">{{ $channel['label'] }}</td>
@@ -364,7 +364,7 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-tinta">
                             <span class="inline-flex items-center gap-2">
                                 <span class="hidden h-2 w-16 bg-shibori-muda sm:inline-block" aria-hidden="true">
-                                    <span class="block h-full bg-shibori" @style(['width: ' . $channelWidth . '%'])></span>
+                                    <span class="block h-full bg-shibori" @style(['width: ' . $channelWidth . ' %'])></span>
                                 </span>
                                 <span class="font-medium">{{ number_format($channel['percentage'], 1, ',', '.') }}%</span>
                             </span>
